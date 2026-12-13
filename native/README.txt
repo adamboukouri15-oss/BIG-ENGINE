@@ -1,5 +1,5 @@
-BIG ENGINE V8.1.0 Native Editor (Windows x64)
+BIG ENGINE V8.2.0 Native Editor (Windows x64)
 
-Based on V8.0.2 Diagnostic. Uses GDI software renderer with event-driven redraw in Edit mode. New toolbar, selectable scene hierarchy, transform inspector (+/-), physics body and color controls, primitive palette, project status, mouse orbit, object selection and zoom. Starts maximized. Retains diagnostic UI heartbeat and .bign binary scene format. Separate from web editor V7; no online updater or import of .big.json yet.
+V8.1 editor plus Check for Updates. The updater uses Windows PowerShell, a fixed HTTPS GitHub raw manifest, explicit download and install confirmation, SHA-256 and PE x64 checks, and same-path replacement with a backup after the editor closes. It does not modify scene files or elevate privileges. Releases are unsigned. Windows execution and end-to-end update have not been tested. The previous V8.1 archive is historical; current source is in native/.
 
-Build: Python 3, clang++ and lld-link on PATH; python build.py. Linux tests: g++ -std=c++17 test.cpp -o test && ./test; repeat for render_test.cpp and ui_test.cpp. Tests cover core, projection, layout and bounded inspector changes; Windows GUI has not been run here. Unsigned EXE.
+Build: Python 3, clang++ and lld-link on PATH; python build.py. Core, render and UI tests: compile test.cpp, render_test.cpp and ui_test.cpp with g++ -std=c++17 -O2 and run each. For future releases, increment version.txt, the current version in update.ps1 and the version labels in main.cpp, then build and publish through GitHub Actions.

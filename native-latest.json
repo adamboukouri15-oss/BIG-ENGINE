@@ -1,0 +1,8 @@
+{
+  "product": "BIG ENGINE Native",
+  "version": "8.2.0",
+  "file": null,
+  "bytes": 0,
+  "sha256": null,
+  "notes": "Updater bootstrap version; binary publication pending first successful CI release."
+}
