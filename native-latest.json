@@ -1,8 +1,8 @@
 {
   "product": "BIG ENGINE Native",
   "version": "8.2.0",
-  "file": null,
-  "bytes": 0,
-  "sha256": null,
-  "notes": "Updater bootstrap version; binary publication pending first successful CI release."
+  "file": "BIG_ENGINE_8.2.0.exe",
+  "bytes": 267776,
+  "sha256": "4764f4f2ed01ff8f4f78ff62a23650ce2feb4a028426ab7842502397c46db217",
+  "notes": "Native Windows x64; unsigned build."
 }
