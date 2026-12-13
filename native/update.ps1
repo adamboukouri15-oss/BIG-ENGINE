@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-$current=[version]'8.3.2'
+$current=[version]'8.4.0'
 $root='https://raw.githubusercontent.com/adamboukouri15-oss/BIG-ENGINE/main/'
 function Validate-Manifest($m,[version]$v) {
  if($m.product -cne 'BIG ENGINE Native' -or [string]$m.version -notmatch '^\d{1,5}\.\d{1,5}\.\d{1,5}$'){throw 'Invalid release manifest.'}
@@ -9,9 +9,9 @@ function Validate-Manifest($m,[version]$v) {
  return [pscustomobject]@{version=$m.version;file=$m.file;bytes=[long]$m.bytes;sha256=$m.sha256}
 }
 if($args -contains '-SelfTest'){
- $m=[pscustomobject]@{product='BIG ENGINE Native';version='8.3.3';file='BIG_ENGINE_8.3.3.exe';bytes=200000;sha256=('a'*64)}
- if((Validate-Manifest $m $current).version -ne '8.3.3'){throw 'Valid manifest failed'}
- if($null -ne (Validate-Manifest $m ([version]'8.4.0'))){throw 'Downgrade test failed'}
+ $m=[pscustomobject]@{product='BIG ENGINE Native';version='99.0.0';file='BIG_ENGINE_99.0.0.exe';bytes=200000;sha256=('a'*64)}
+ if((Validate-Manifest $m $current).version -ne '99.0.0'){throw 'Valid manifest failed'}
+ if($null -ne (Validate-Manifest $m ([version]'100.0.0'))){throw 'Downgrade test failed'}
  foreach($field in @('product','version','file','bytes','sha256')){
   $old=$m.$field;$m.$field='invalid';$rejected=$false
   try{[void](Validate-Manifest $m $current)}catch{$rejected=$true}
