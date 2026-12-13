@@ -1,7 +1,8 @@
+Write-Host 'BIG ENGINE updater starting...' -ForegroundColor Cyan
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
-$current=[version]'8.3.0'
+$current=[version]'8.3.1'
 $root='https://raw.githubusercontent.com/adamboukouri15-oss/BIG-ENGINE/main/'
 $tmp=$null
 try {
@@ -11,6 +12,7 @@ try {
   Write-Host 'BIG ENGINE - Check for Updates' -ForegroundColor Cyan
   Write-Host ('Installed version: '+$current)
   $url=$root+'native-latest.json?check='+[DateTime]::UtcNow.Ticks
+  Write-Host 'Checking GitHub for updates (HTTPS)...'
   $response=Invoke-WebRequest -Uri $url -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 20
   if ($response.Content.Length -gt 16384) { throw 'Manifest too large.' }
   $m=$response.Content | ConvertFrom-Json
