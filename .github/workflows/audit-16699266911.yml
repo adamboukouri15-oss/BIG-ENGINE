@@ -2,7 +2,7 @@ name: Verify reported native-dev archive
 on:
   push:
     branches: [dev/v8.7-stability]
-    paths: ['.github/workflows/audit-16699266911.yml', 'security/scan.ps1']
+    paths: ['.github/workflows/audit-16699266911.yml']
 permissions:
   contents: read
   actions: read
@@ -53,15 +53,18 @@ jobs:
             gh api "repos/adamboukouri15-oss/BIG-ENGINE/actions/artifacts/$id/zip" > "$id/native-dev.zip"
             grep "  $id/native-dev.zip$" security/reported.sha256 | sha256sum -c -
           done
+          mkdir 16699851479
+          gh api repos/adamboukouri15-oss/BIG-ENGINE/actions/artifacts/16699851479/zip > 16699851479/unsigned-candidate-5e13f6f85599ed6bd8255acb45d746145856fe18.zip
+          grep -v 'Editor.exe$' security/candidate.sha256 | sha256sum -c -
       - shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $files=@()
-          $checks=Get-Content security/reported.sha256
-          foreach ($id in @('16699475215','16699191887','16699266911')) {
-            Expand-Archive "$id/native-dev.zip" -DestinationPath $id
+          $files=@((Get-Item native-releases/BIG_ENGINE_8.6.1.exe).FullName)
+          $checks=Get-Content security/reported.sha256,security/candidate.sha256
+          foreach ($id in @('16699475215','16699191887','16699266911','16699851479')) {
+            Expand-Archive (Get-Item "$id/*.zip").FullName -DestinationPath $id
             $files+=(Get-Item "$id/*.exe").FullName
-            $files+=(Get-Item "$id/native-dev.zip").FullName
+            $files+=(Get-Item "$id/*.zip").FullName
           }
           foreach ($file in $files) {
             $item=Get-Item $file
