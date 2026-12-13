@@ -1,0 +1,53 @@
+name: Native development checks
+on:
+  push:
+    branches: ['dev/**']
+    paths: ['native/**', '.github/workflows/native-dev.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang lld g++
+      - working-directory: native
+        run: |
+          set -eu
+          for test in *test.cpp; do
+            g++ -std=c++17 -O2 "$test" -o /tmp/check
+            /tmp/check
+          done
+          pwsh -NoProfile -NonInteractive -File update.ps1 -SelfTest
+          python3 build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-dev
+          path: native/build/*_Native_Editor.exe
+          if-no-files-found: error
+  windows:
+    needs: check
+    runs-on: windows-2022
+    timeout-minutes: 6
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-dev
+      - shell: pwsh
+        run: |
+          $app = Start-Process (Get-Item *.exe).FullName -PassThru
+          try {
+            if (!$app.WaitForInputIdle(15000)) { throw "No editor loop" }
+            Start-Sleep 3
+            $app.Refresh()
+            if (!$app.Responding -or $app.MainWindowTitle -notmatch 'EDIT .*UI tick [1-9]') {
+              throw "No editor heartbeat"
+            }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
+              throw "Shutdown failed"
+            }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
