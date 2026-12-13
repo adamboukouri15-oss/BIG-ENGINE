@@ -1,8 +1,8 @@
 {
   "product": "BIG ENGINE",
-  "version": "6.0.0",
-  "file": "editor-6.0.0.html",
-  "bytes": 63097,
-  "sha256": "4c52e5841e462b4be7c7f937b6b5cecb16d2135b8f6281b73fb4018f1a949931",
-  "notes": "World Editor: flat/hills/valley terrain, sculpt and road brushes, decorative trees/rocks/grass, undo, heightfield grounding, and scene persistence."
+  "version": "7.0.0",
+  "file": "editor-7.0.0.html",
+  "bytes": 75943,
+  "sha256": "1a2274211979aca39e5d13e4627b99c25b0561b552e72e2cbf19668ddd610315",
+  "notes": "Audio Studio: master/effects/ambience mixer, footsteps/jump/wind, positional object emitters, audio import and scene persistence, BIG Script sound events."
 }
