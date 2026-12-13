@@ -1,0 +1,8 @@
+{
+  "product": "BIG ENGINE",
+  "version": "4.2.0",
+  "file": "editor-4.2.0.html",
+  "bytes": 43308,
+  "sha256": "96702d57406950223db2a421048e9c9147542445bfed001028db7c2e8c6a69cf",
+  "notes": "Editor shortcuts: Ctrl+S, Ctrl+O, Ctrl+D and Delete. Existing physics, graphics and animation retained."
+}
