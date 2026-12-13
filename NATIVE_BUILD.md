@@ -4,7 +4,7 @@ The Windows editor lives in `native/`. The V8.1 archive is historical. Do not ex
 
 ## Build and test
 
-From the repository root on Linux with Python 3, GCC, Clang, LLD and PowerShell 7 installed, run
+From the repository root on Linux with Python 3, GCC, Clang, LLD, GNU binutils and PowerShell 7 installed, run
 
 ```bash
 set -eu
@@ -16,6 +16,7 @@ for source in *test.cpp; do
 done
 pwsh -NoProfile -NonInteractive -File update.ps1 -SelfTest
 python3 build.py
+python3 ../security/verify.py build/*_Native_Editor.exe
 g++ -std=c++17 -O2 benchmark.cpp -o build/benchmark
 ./build/benchmark
 ```
@@ -26,6 +27,8 @@ The development workflow uploads a temporary artifact and runs on Windows Server
 
 ## Publication
 
-Development checks have read-only repository permissions. The separate main workflow can publish a newer version automatically on main. Keep `native/version.txt`, the updater version and the public manifest unchanged during development. Validate the candidate on Windows before advancing the version. Never reuse a published binary name for a new release.
+This branch replaces the automatic publish-on-version-bump step with read-only candidate builds. The existing workflow on main remains unchanged until reviewed changes are merged. Do not advance the version on the old workflow. The candidate artifact is unsigned and expires after seven days. The job checks the executable against the build digest before Windows tests and Defender scans. A skipped scan fails the check.
+
+See [the release security review](security/REVIEW.md) for the promotion criteria and checksum files. A signed final executable will have different bytes. Never copy a candidate checksum into the production manifest.
 
 The native feed remains https://raw.githubusercontent.com/adamboukouri15-oss/BIG-ENGINE/main/native-latest.json . The web editor uses `latest.json`.
