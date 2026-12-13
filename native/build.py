@@ -33,4 +33,4 @@ for leaf,data in leaves:
 align=lambda n,a:(n+a-1)//a*a
 fa=s.unpack_from('<I',b,o+36)[0];sa=s.unpack_from('<I',b,o+32)[0];assert st+40*(n+1)<=s.unpack_from('<I',b,o+60)[0]
 ptr=align(len(b),fa);rs=align(len(buf),fa);b.extend(b'\0'*(ptr-len(b)));b.extend(buf);b.extend(b'\0'*(rs-len(buf)));s.pack_into('<H',b,pe+6,n+1);s.pack_into('<I',b,o+8,s.unpack_from('<I',b,o+8)[0]+rs);s.pack_into('<I',b,o+56,align(R+len(buf),sa));s.pack_into('<II',b,o+112+2*8,R,len(buf));s.pack_into('<8s6I2HI',b,st+40*n,b'.rsrc\0\0\0',len(buf),R,rs,ptr,0,0,0,0,0x40000040)
-(out/'BIG_ENGINE_V8_4_Native_Editor.exe').write_bytes(b)
+(out/'BIG_ENGINE_V8_5_Native_Editor.exe').write_bytes(b)
