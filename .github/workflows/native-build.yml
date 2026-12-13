@@ -28,6 +28,7 @@ jobs:
             g++ -std=c++17 -O2 "$test.cpp" -o "/tmp/big-$test"
             "/tmp/big-$test"
           done
+          pwsh -NoLogo -NoProfile -NonInteractive -File update.ps1 -SelfTest
           python3 build.py
           mkdir -p ../native-dist
           python3 - <<'PY'
