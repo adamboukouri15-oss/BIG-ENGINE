@@ -1,4 +1,5 @@
 #pragma once
+#include "core.h"
 // Runtime state is separate from the unchanged .bign scene layout.
 struct PhysicsSettings{float gravity=9.81f,friction=5.f,bounce=0.f;};
 struct PhysicsBody{float v[3];bool grounded;};
@@ -50,6 +51,9 @@ inline void separatePairs(PhysicsWorld&w,Scene&s){
 }
 inline void physicsStep(PhysicsWorld&w,Scene&s,const PhysicsSettings&cfg,float dt){
  if(!(dt>0&&dt<=.05f))return;w.contacts=0;
+ bool active=false;
+ for(unsigned i=0;i<s.count;i++)if(s.obj[i].dynamic){active=true;break;}
+ if(!active)return;
  for(int sub=0;sub<2;sub++){
   float t=dt*.5f;
   for(unsigned i=0;i<s.count;i++){if(!s.obj[i].dynamic)continue;Object&o=s.obj[i];auto&b=w.body[i];b.grounded=false;

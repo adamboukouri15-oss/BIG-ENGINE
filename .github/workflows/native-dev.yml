@@ -45,6 +45,16 @@ jobs:
           name: native-dev
       - shell: pwsh
         run: |
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public class EditorTest {
+            [DllImport("user32.dll")]
+            public static extern bool PostMessageW(IntPtr window, uint msg, IntPtr command, IntPtr param);
+            [DllImport("user32.dll")]
+            public static extern uint GetGuiResources(IntPtr process, uint flags);
+          }
+          '@
           $app = Start-Process (Get-Item *.exe).FullName -PassThru
           try {
             if (!$app.WaitForInputIdle(15000)) { throw "No editor loop" }
@@ -52,6 +62,22 @@ jobs:
             $app.Refresh()
             if (!$app.Responding -or $app.MainWindowTitle -notmatch 'EDIT .*UI tick [1-9]') {
               throw "No editor heartbeat"
+            }
+            $before = [EditorTest]::GetGuiResources($app.Handle, 0)
+            foreach ($mode in 'PLAY','EDIT') {
+              if (![EditorTest]::PostMessageW($app.MainWindowHandle, 273, [IntPtr]2, [IntPtr]::Zero)) {
+                throw "Command failed"
+              }
+              Start-Sleep 2
+              $app.Refresh()
+              if (!$app.Responding -or $app.MainWindowTitle -notmatch " $mode ") {
+                throw "Failed to enter $mode"
+              }
+            }
+            $after = [EditorTest]::GetGuiResources($app.Handle, 0)
+            Write-Host "GDI handles before and after Play $before / $after"
+            if (!$before -or !$after -or $after -gt ($before + 5)) {
+              throw "Unexpected GDI resource count"
             }
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
               throw "Shutdown failed"
