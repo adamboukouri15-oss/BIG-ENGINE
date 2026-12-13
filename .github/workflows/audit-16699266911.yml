@@ -47,12 +47,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh api repos/adamboukouri15-oss/BIG-ENGINE/actions/artifacts/16699266911/zip > native-dev.zip
-          echo '58c5b51e09e7bf38e88debe2ccd9856b24eca0043ab5a64eba05df17ba7e783b  native-dev.zip' | sha256sum -c -
+          set -eu
+          for id in 16699475215 16699191887 16699266911; do
+            mkdir "$id"
+            gh api "repos/adamboukouri15-oss/BIG-ENGINE/actions/artifacts/$id/zip" > "$id/native-dev.zip"
+            grep "  $id/native-dev.zip$" security/reported.sha256 | sha256sum -c -
+          done
       - shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          Expand-Archive native-dev.zip -DestinationPath review
-          $exe=(Get-Item review/*.exe).FullName
-          if ((Get-FileHash $exe).Hash -ne 'fdbaff5915b1333b54dd562766f37f51dbbed3980fa5a71f116d043ff1dd5546') { throw 'Hash mismatch' }
-          ./security/scan.ps1 -Files @($exe,"native-dev.zip")
+          $files=@()
+          $checks=Get-Content security/reported.sha256
+          foreach ($id in @('16699475215','16699191887','16699266911')) {
+            Expand-Archive "$id/native-dev.zip" -DestinationPath $id
+            $files+=(Get-Item "$id/*.exe").FullName
+            $files+=(Get-Item "$id/native-dev.zip").FullName
+          }
+          foreach ($file in $files) {
+            $item=Get-Item $file
+            $entry=(Get-FileHash $file).Hash+'  '+$item.Directory.Name+'/'+$item.Name
+            if ($checks -notcontains $entry) { throw 'Checksum mismatch' }
+          }
+          ./security/scan.ps1 -Files $files
