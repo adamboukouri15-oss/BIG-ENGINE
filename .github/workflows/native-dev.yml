@@ -32,6 +32,14 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 6
     steps:
+      - uses: actions/checkout@v4
+      - name: Test scene replacement on Windows
+        shell: pwsh
+        run: |
+          clang++ -std=c++17 native/windows_io.cpp -o "$env:RUNNER_TEMP/io.exe"
+          if ($LASTEXITCODE) { throw "Compilation failed" }
+          Set-Location $env:RUNNER_TEMP
+          ./io.exe
       - uses: actions/download-artifact@v4
         with:
           name: native-dev
