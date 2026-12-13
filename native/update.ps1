@@ -1,7 +1,7 @@
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
-$current=[version]'8.2.0'
+$current=[version]'8.3.0'
 $root='https://raw.githubusercontent.com/adamboukouri15-oss/BIG-ENGINE/main/'
 $tmp=$null
 try {
