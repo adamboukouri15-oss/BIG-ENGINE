@@ -2,18 +2,24 @@ name: Native development checks
 on:
   push:
     branches: ['dev/**']
-    paths: ['native/**', '.github/workflows/native-dev.yml']
+    paths: ['native/**', 'security/*.ps1', 'security/*.py', '.github/workflows/native-dev.yml']
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   check:
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y clang lld g++
-      - working-directory: native
+      - id: build
+        working-directory: native
         run: |
           set -eu
           for test in *test.cpp; do
@@ -21,18 +27,53 @@ jobs:
             /tmp/check
           done
           pwsh -NoProfile -NonInteractive -File update.ps1 -SelfTest
+          clang++ --version
+          lld-link --version
           python3 build.py
-      - uses: actions/upload-artifact@v4
+          mkdir ../candidate
+          cp build/*_Native_Editor.exe ../candidate/
+          python3 ../security/verify.py ../candidate/*.exe > ../candidate/SHA256SUMS.txt
+          mv build "$RUNNER_TEMP/first-build"
+          python3 build.py
+          cmp ../candidate/*.exe build/*_Native_Editor.exe
+          cd ../candidate
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          echo "digest=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
+          echo "Source $GITHUB_SHA" > SOURCE.txt
+          echo "Unsigned development build for testing only" >> SOURCE.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: native-dev
-          path: native/build/*_Native_Editor.exe
+          name: unsigned-candidate-${{ github.sha }}
+          path: candidate/
+          retention-days: 7
           if-no-files-found: error
+  antivirus:
+    needs: check
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unsigned-candidate-${{ github.sha }}
+      - shell: pwsh
+        env:
+          EXPECTED: ${{ needs.check.outputs.digest }}
+        run: |
+          $exe=(Get-Item *.exe).FullName
+          if ((Get-FileHash $exe).Hash -ne $env:EXPECTED) { throw 'Different binary' }
+          ./security/scan.ps1 -Files @($exe)
   windows:
     needs: check
     runs-on: windows-2022
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
       - name: Test scene replacement on Windows
         shell: pwsh
         run: |
@@ -40,11 +81,13 @@ jobs:
           if ($LASTEXITCODE) { throw "Compilation failed" }
           Set-Location $env:RUNNER_TEMP
           ./io.exe
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: native-dev
+          name: unsigned-candidate-${{ github.sha }}
       - shell: pwsh
         run: |
+          $exe=(Get-Item *.exe).FullName
+          if ((Get-FileHash $exe).Hash -ne '${{ needs.check.outputs.digest }}') { throw 'Different binary' }
           Add-Type @'
           using System;
           using System.Runtime.InteropServices;
@@ -79,6 +122,20 @@ jobs:
             if (!$before -or !$after -or $after -gt ($before + 5)) {
               throw "Unexpected GDI resource count"
             }
+            if (![EditorTest]::PostMessageW($app.MainWindowHandle, 273, [IntPtr]18, [IntPtr]::Zero)) {
+              throw "Update Center command failed"
+            }
+            $center=$null
+            for ($i=0; $i -lt 30 -and !$center; $i++) {
+              Start-Sleep 1
+              $center=Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'BIG ENGINE | Update Center'
+            }
+            if (!$center -or !$center.Responding) { throw 'Update Center unavailable' }
+            for ($i=0; $i -lt 25 -and !$center.HasExited; $i++) {
+              [void]$center.CloseMainWindow()
+              Start-Sleep 1
+            }
+            if (!$center.HasExited) { throw 'Update Center did not close' }
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
               throw "Shutdown failed"
             }

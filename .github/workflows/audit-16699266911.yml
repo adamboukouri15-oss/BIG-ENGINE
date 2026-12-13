@@ -2,7 +2,7 @@ name: Verify reported native-dev archive
 on:
   push:
     branches: [dev/v8.7-stability]
-    paths: ['.github/workflows/audit-16699266911.yml']
+    paths: ['.github/workflows/audit-16699266911.yml', 'security/scan.ps1']
 permissions:
   contents: read
   actions: read

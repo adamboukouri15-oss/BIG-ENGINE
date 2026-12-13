@@ -5,82 +5,11 @@ on:
     branches: [main]
     paths:
       - 'native/**'
-      - '.github/workflows/native-build.yml'
+      - 'security/**'
+      - '.github/workflows/native-*.yml'
 permissions:
-  contents: write
-concurrency:
-  group: big-native-main
-  cancel-in-progress: false
+  contents: read
+# No implicit promotion from a version bump. Signed release promotion is separate.
 jobs:
-  build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install compiler
-        run: sudo apt-get update && sudo apt-get install -y clang lld g++
-      - name: Test and build
-        shell: bash
-        run: |
-          set -eu
-          cd native
-          for test in test runtime_test render_test ui_test editor_test scene_store_test lighting_test physics_test workspace_test; do
-            g++ -std=c++17 -O2 "$test.cpp" -o "/tmp/big-$test"
-            "/tmp/big-$test"
-          done
-          pwsh -NoLogo -NoProfile -NonInteractive -File update.ps1 -SelfTest
-          python3 build.py
-          mkdir -p ../native-dist
-          python3 - <<'PY'
-          import pathlib, re, struct, shutil
-          version=pathlib.Path('version.txt').read_text().strip()
-          assert re.fullmatch(r'\d{1,5}\.\d{1,5}\.\d{1,5}', version)
-          assert "[version]'"+version+"'" in pathlib.Path('update.ps1').read_text()
-          assert 'V'+version in pathlib.Path('main.cpp').read_text()
-          files=list(pathlib.Path('build').glob('BIG_ENGINE_*_Native_Editor.exe'))
-          assert len(files)==1
-          data=files[0].read_bytes()
-          assert 1024 <= len(data) <= 20971520
-          off=struct.unpack_from('<I',data,60)[0]
-          assert data[:2]==b'MZ' and data[off:off+4]==b'PE\0\0'
-          assert struct.unpack_from('<H',data,off+4)[0]==0x8664
-          assert struct.unpack_from('<H',data,off+24)[0]==0x20b
-          shutil.copyfile(files[0],pathlib.Path('../native-dist')/('BIG_ENGINE_'+version+'.exe'))
-          PY
-          cd ../native-dist
-          sha256sum *.exe > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BIG-ENGINE-Native-Windows-x64
-          path: native-dist/
-          if-no-files-found: error
-      - name: Publish versioned binary and manifest atomically
-        if: github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          set -eu
-          python3 - <<'PY'
-          import pathlib,json,hashlib,shutil
-          p=pathlib.Path('native-latest.json')
-          old=json.loads(p.read_text()) if p.exists() else {'version':'0.0.0'}
-          v=pathlib.Path('native/version.txt').read_text().strip()
-          key=lambda s:tuple(map(int,s.split('.')))
-          name='BIG_ENGINE_'+v+'.exe'
-          dest=pathlib.Path('native-releases')/name
-          if key(v)<key(old['version']) or (key(v)==key(old['version']) and old.get('file')):
-              print('Version already published or older. No release changes.')
-          else:
-              source=pathlib.Path('native-dist')/name
-              data=source.read_bytes()
-              dest.parent.mkdir(exist_ok=True)
-              assert not dest.exists(), 'Versioned release file already exists'
-              shutil.copyfile(source,dest)
-              p.write_text(json.dumps({'product':'BIG ENGINE Native','version':v,'file':name,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),'notes':'Native Windows x64; unsigned build.'},indent=2)+'\n')
-          PY
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add native-latest.json
-          if [ -d native-releases ]; then git add native-releases/; fi
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Publish native Windows update"
-          git push origin HEAD:main
+  verify:
+    uses: ./.github/workflows/native-dev.yml

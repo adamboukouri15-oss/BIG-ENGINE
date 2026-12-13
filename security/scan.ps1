@@ -1,5 +1,18 @@
 param([Parameter(Mandatory)][string[]]$Files)
 $ErrorActionPreference='Stop'
+# Strengthen protections only on a disposable hosted Windows runner.
+if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+  foreach ($drive in @('C:\','D:\')) {
+    if ((Get-MpPreference).ExclusionPath -contains $drive) {
+      Remove-MpPreference -ExclusionPath $drive
+    }
+  }
+  Set-MpPreference -DisableArchiveScanning $false -DisableRealtimeMonitoring $false -DisableScriptScanning $false
+  Start-Sleep 3
+}
+$policy=Get-MpPreference
+if ($policy.DisableArchiveScanning -or $policy.DisableScriptScanning -or
+    $policy.ExclusionPath -contains 'C:\' -or $policy.ExclusionPath -contains 'D:\') { throw 'Insufficient scan coverage' }
 $status=Get-MpComputerStatus
 if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) { throw 'Defender unavailable' }
 if ($status.AntivirusSignatureAge -gt 1) { Update-MpSignature }

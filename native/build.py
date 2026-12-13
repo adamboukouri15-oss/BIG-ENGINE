@@ -8,7 +8,7 @@ libs={'kernel32':'MoveFileExW DeleteFileW SetUnhandledExceptionFilter GetTempPat
 for name, funcs in libs.items():
  d=out/(name+'.def');d.write_text('LIBRARY '+name+'.dll\nEXPORTS\n '+'\n '.join(funcs.split())+'\n');subprocess.run(['lld-link','/lib','/machine:x64','/def:'+str(d),'/out:'+str(out/(name+'.lib'))],check=True)
 subprocess.run(['clang++','--target=x86_64-pc-windows-msvc','-std=c++17','-O2','-ffreestanding','-fno-builtin','-fno-exceptions','-fno-rtti','-fno-stack-protector','-I',str(out),'-c',str(p/'main.cpp'),'-o',str(out/'main.obj')],check=True)
-subprocess.run(['lld-link','/entry:entry','/subsystem:windows','/nodefaultlib','/machine:x64','/out:'+str(out/'base.exe'),str(out/'main.obj'),*[str(out/(name+'.lib')) for name in libs]],check=True)
+subprocess.run(['lld-link','/timestamp:0','/entry:entry','/subsystem:windows','/nodefaultlib','/machine:x64','/out:'+str(out/'base.exe'),str(out/'main.obj'),*[str(out/(name+'.lib')) for name in libs]],check=True)
 # Build icon PE resource tree from original supplied ICO.
 s=struct;raw=(p/'BIG_ENGINE.ico').read_bytes();count=s.unpack_from('<H',raw,4)[0];icons=[];group=bytearray(s.pack('<HHH',0,1,count))
 for i in range(count):
