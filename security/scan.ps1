@@ -8,6 +8,7 @@ $status | Format-List AMServiceEnabled,AntivirusEnabled,AntivirusSignatureLastUp
 if ($null -eq $status.AntivirusSignatureAge -or $status.AntivirusSignatureAge -gt 1) { throw 'Outdated definitions' }
 # GitHub runner checkouts can be excluded by the image. Never change exclusions.
 $dir=New-Item -ItemType Directory -Path (Join-Path $env:LOCALAPPDATA ([guid]::NewGuid().ToString()))
+$incomplete=$false
 foreach ($file in $Files) {
   $path=Join-Path $dir.FullName (Split-Path -Leaf $file)
   $hash=(Get-FileHash -LiteralPath $file).Hash
@@ -18,7 +19,8 @@ foreach ($file in $Files) {
   $text=$output -join [Environment]::NewLine
   Write-Host $text
   if ($code -ne 0 -or $text -match 'skipped|excluded|failed' -or $text -notmatch 'found no threats|no threats found' -or (Get-MpThreatDetection)) {
-    throw 'Missing explicit clean scan or detection reported'
+    $incomplete=$true
   }
   if ((Get-FileHash -LiteralPath $path).Hash -ne $hash) { throw 'File changed during scan' }
 }
+if ($incomplete) { throw 'Missing explicit clean scan or detection reported' }

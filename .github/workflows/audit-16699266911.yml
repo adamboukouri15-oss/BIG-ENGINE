@@ -38,7 +38,7 @@ jobs:
           print('All bytes match except permitted four-byte COFF link time')
           PY
   defender:
-    runs-on: windows-2022
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -55,4 +55,4 @@ jobs:
           Expand-Archive native-dev.zip -DestinationPath review
           $exe=(Get-Item review/*.exe).FullName
           if ((Get-FileHash $exe).Hash -ne 'fdbaff5915b1333b54dd562766f37f51dbbed3980fa5a71f116d043ff1dd5546') { throw 'Hash mismatch' }
-          ./security/scan.ps1 -Files @('native-dev.zip',$exe)
+          ./security/scan.ps1 -Files @($exe,"native-dev.zip")
