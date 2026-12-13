@@ -1,0 +1,51 @@
+name: BIG ENGINE Native build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - BIG_ENGINE_V8_1_Source.zip
+      - 'native/**'
+      - .github/workflows/native-build.yml
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install compiler
+        run: sudo apt-get update && sudo apt-get install -y clang lld g++
+      - name: Prepare source
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p "${RUNNER_TEMP}/big-native"
+          if [ -f native/main.cpp ]; then
+            cp -a native/. "${RUNNER_TEMP}/big-native/"
+          elif [ -f BIG_ENGINE_V8_1_Source.zip ]; then
+            python3 -m zipfile -e BIG_ENGINE_V8_1_Source.zip "${RUNNER_TEMP}/big-native"
+          else
+            echo "::error::Upload the original BIG_ENGINE_V8_1_Source.zip to the repository root."
+            exit 1
+          fi
+      - name: Test and build
+        shell: bash
+        run: |
+          set -eu
+          cd "${RUNNER_TEMP}/big-native"
+          for test in test render_test ui_test; do
+            g++ -std=c++17 -O2 "$test.cpp" -o "$test"
+            "./$test"
+          done
+          python3 build.py
+          mkdir -p "${GITHUB_WORKSPACE}/native-dist"
+          cp build/BIG_ENGINE_V8_1_Native_Editor.exe "${GITHUB_WORKSPACE}/native-dist/"
+          cd "${GITHUB_WORKSPACE}/native-dist"
+          sha256sum *.exe > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BIG-ENGINE-Native-Windows-x64
+          path: native-dist/
+          if-no-files-found: error
