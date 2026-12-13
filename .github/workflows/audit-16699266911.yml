@@ -40,6 +40,9 @@ jobs:
   defender:
     runs-on: windows-2022
     steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
       - env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -49,15 +52,7 @@ jobs:
       - shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $status=Get-MpComputerStatus
-          $status | Format-List AMServiceEnabled,AntivirusEnabled,AntivirusSignatureLastUpdated,AntivirusSignatureVersion
-          if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) { throw 'Defender unavailable' }
-          if ($status.AntivirusSignatureAge -gt 1) { Update-MpSignature }
-          if ((Get-MpComputerStatus).AntivirusSignatureAge -gt 1) { throw 'Outdated definitions' }
           Expand-Archive native-dev.zip -DestinationPath review
           $exe=(Get-Item review/*.exe).FullName
           if ((Get-FileHash $exe).Hash -ne 'fdbaff5915b1333b54dd562766f37f51dbbed3980fa5a71f116d043ff1dd5546') { throw 'Hash mismatch' }
-          foreach ($path in @((Resolve-Path native-dev.zip).Path,$exe)) {
-            & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File $path
-            if ($LASTEXITCODE -ne 0 -or !(Test-Path $path) -or (Get-MpThreatDetection)) { throw 'Scan failed or detection reported' }
-          }
+          ./security/scan.ps1 -Files @('native-dev.zip',$exe)
