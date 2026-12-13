@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-$current=[version]'8.5.0'
+$current=[version]'8.6.0'
 $root='https://raw.githubusercontent.com/adamboukouri15-oss/BIG-ENGINE/main/'
 function Validate-Manifest($m,[version]$v) {
  if($m.product -cne 'BIG ENGINE Native' -or [string]$m.version -notmatch '^\d{1,5}\.\d{1,5}\.\d{1,5}$'){throw 'Invalid release manifest.'}
