@@ -1,0 +1,63 @@
+name: Verify reported native-dev archive
+on:
+  push:
+    branches: [dev/v8.7-stability]
+    paths: ['.github/workflows/audit-16699266911.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 20772897dab4942241b3886455bf767aea912da4
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y clang lld
+      - run: |
+          clang++ --version
+          lld-link --version
+          cd native
+          python3 build.py
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/adamboukouri15-oss/BIG-ENGINE/actions/artifacts/16699266911/zip > native-dev.zip
+      - run: |
+          echo '58c5b51e09e7bf38e88debe2ccd9856b24eca0043ab5a64eba05df17ba7e783b  native-dev.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile, pathlib, hashlib, struct
+          name='BIG_ENGINE_V8_6_1_Native_Editor.exe'
+          with zipfile.ZipFile('native-dev.zip') as z:
+              assert z.namelist()==[name]
+              original=z.read(name)
+          assert hashlib.sha256(original).hexdigest()=='fdbaff5915b1333b54dd562766f37f51dbbed3980fa5a71f116d043ff1dd5546'
+          built=(pathlib.Path('native/build')/name).read_bytes()
+          offset=struct.unpack_from('<I',original,60)[0]+8
+          assert original[:offset]==built[:offset] and original[offset+4:]==built[offset+4:]
+          print('All bytes match except permitted four-byte COFF link time')
+          PY
+  defender:
+    runs-on: windows-2022
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api repos/adamboukouri15-oss/BIG-ENGINE/actions/artifacts/16699266911/zip > native-dev.zip
+          echo '58c5b51e09e7bf38e88debe2ccd9856b24eca0043ab5a64eba05df17ba7e783b  native-dev.zip' | sha256sum -c -
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $status=Get-MpComputerStatus
+          $status | Format-List AMServiceEnabled,AntivirusEnabled,AntivirusSignatureLastUpdated,AntivirusSignatureVersion
+          if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) { throw 'Defender unavailable' }
+          if ($status.AntivirusSignatureAge -gt 1) { Update-MpSignature }
+          if ((Get-MpComputerStatus).AntivirusSignatureAge -gt 1) { throw 'Outdated definitions' }
+          Expand-Archive native-dev.zip -DestinationPath review
+          $exe=(Get-Item review/*.exe).FullName
+          if ((Get-FileHash $exe).Hash -ne 'fdbaff5915b1333b54dd562766f37f51dbbed3980fa5a71f116d043ff1dd5546') { throw 'Hash mismatch' }
+          foreach ($path in @((Resolve-Path native-dev.zip).Path,$exe)) {
+            & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File $path
+            if ($LASTEXITCODE -ne 0 -or !(Test-Path $path) -or (Get-MpThreatDetection)) { throw 'Scan failed or detection reported' }
+          }
