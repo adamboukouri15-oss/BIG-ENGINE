@@ -1,8 +1,8 @@
 {
   "product": "BIG ENGINE",
-  "version": "4.2.0",
-  "file": "editor-4.2.0.html",
-  "bytes": 43308,
-  "sha256": "96702d57406950223db2a421048e9c9147542445bfed001028db7c2e8c6a69cf",
-  "notes": "Editor shortcuts: Ctrl+S, Ctrl+O, Ctrl+D and Delete. Existing physics, graphics and animation retained."
+  "version": "5.0.0",
+  "file": "editor-5.0.0.html",
+  "bytes": 50818,
+  "sha256": "fb0c92ce1238258608daa7ac32305596dc37a9207c7bb3d1934131c477e818d7",
+  "notes": "BIG Script Studio: object scripts, syntax validation, start/update/key events, variables, demo and scene restoration. Previous renderer, physics and animation retained."
 }
