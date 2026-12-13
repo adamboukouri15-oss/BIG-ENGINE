@@ -1,8 +1,8 @@
 {
   "product": "BIG ENGINE Native",
-  "version": "8.6.0",
-  "file": "BIG_ENGINE_8.6.0.exe",
-  "bytes": 310784,
-  "sha256": "dcc69c9a90fce59185fb760753a59b80e18b8bad2d86f3b6ff3fff08f01d1983",
+  "version": "8.6.1",
+  "file": "BIG_ENGINE_8.6.1.exe",
+  "bytes": 312832,
+  "sha256": "065472cb9ef795916709aeb7b401b25d24dd39774686353c6d2cfcaf3f4909e6",
   "notes": "Native Windows x64; unsigned build."
 }
