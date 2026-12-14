@@ -151,6 +151,11 @@ jobs:
           name: editor-captures
           path: |
             district.png
+            ui-wide.png
+            ui-compact.png
+            d3d11-warp.png
+            pbr-metal.png
+            pbr-textured.png
             profile.png
             quest.png
           retention-days: 5

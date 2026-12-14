@@ -89,9 +89,9 @@ static void assetCommand(U id) {
     contentTab = 3;
     lastAction = hardware;
   } else if (id == 69) {
-    dockLeft = 220;
-    dockRight = 260;
-    dockBottom = 205;
+    dockLeft = 240;
+    dockRight = 266;
+    dockBottom = 228;
   } else if (!play) {
     if (id == 66) {
       if (assets.count >= MaxMeshes) {

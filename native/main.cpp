@@ -791,13 +791,13 @@ static L proc(H h, U m, W w, L l) {
       return 0;
     }
     if (x >= uiLayout.right.x - 3 && x <= uiLayout.right.x + 3 &&
-        y > uiLayout.top.h) {
+        y > uiLayout.top.h && y < uiLayout.right.y+uiLayout.right.h) {
       resizeDock = 2;
       SetCapture(h);
       return 0;
     }
     if (y >= uiLayout.bottom.y - 3 && y <= uiLayout.bottom.y + 3 &&
-        x < uiLayout.right.x) {
+        x < uiLayout.bottom.w) {
       resizeDock = 3;
       SetCapture(h);
       return 0;
@@ -840,7 +840,7 @@ static L proc(H h, U m, W w, L l) {
       else if (resizeDock == 2)
         dockRight = clampInt(r.right - x, 130, 480);
       else
-        dockBottom = clampInt(r.bottom - y, 72, 420);
+        dockBottom = clampInt(r.bottom - y - 22, 72, 420);
       InvalidateRect(h, nullptr, 0);
       return 0;
     }
@@ -1178,7 +1178,7 @@ static L proc(H h, U m, W w, L l) {
 }
 extern "C" void entry() {
   stats.begin();
-  uiFont = CreateFontW(-14, 0, 0, 0, 500, 0, 0, 0, 1, 0, 0, 5, 0, L"Segoe UI");
+  uiFont = CreateFontW(-13, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, L"Segoe UI");
   SetUnhandledExceptionFilter(reportCrash);
   trace("--- V8.6.1 startup ---\r\n");
   Msg msg = {};

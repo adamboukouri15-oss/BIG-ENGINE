@@ -25,7 +25,8 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
            *assetSearch ? assetSearch : L"Search assets...", 54, true,
            searchFocus == 2);
   }
-  top += 34;
+  rectFill(d,{0,top+30,r.w,1},novaTheme::border);
+  top += 38;
   if (contentTab == 3) {
     button(d, {10, top, 135, 24}, L"Detect hardware", 68, !game.active);
     label(d, {155, top, r.w - 160, 24}, hardware, accent);
@@ -67,7 +68,8 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
     button(d, {7, top + i * 26, left - 13, 24},
            contentTab == 1 ? L"Imported" : categories[i], 55 + i, true,
            category == U(i));
-  int cols = (r.w - left - 8) / 100, rows = (end - top) / 91;
+  int tileW=r.w>=1000?150:100,tileH=end-top>=125?116:91;
+  int cols = (r.w - left - 8) / tileW, rows = (end - top) / tileH;
   if (cols < 1 || rows < 1)
     return;
   int pageSize = cols * rows;
@@ -103,11 +105,12 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
           muted);
   for (int i = 0; i < pageSize && U(assetPage * pageSize + i) < total; i++) {
     U k = visible[assetPage * pageSize + i];
-    Region card = {left + 8 + i % cols * 100, top + i / cols * 91, 94, 86};
+    Region card = {left+8+i%cols*tileW,top+i/cols*tileH,tileW-6,tileH-5};
     bool mat = k >= 100;
     bool selected = !mat && scene.count && scene.obj[scene.selected].kind == k;
-    rectFill(d, card, selected ? rgb(.48f, .43f, 1) : rgb(.21f, .22f, .32f));
-    rectFill(d, {card.x + 1, card.y + 1, 92, 84}, bg);
+    roundedFill(d,card,selected?novaTheme::accent:novaTheme::raised);
+    roundedFill(d,{card.x+1,card.y+1,card.w-2,card.h-2},novaTheme::raised);
+    roundedFill(d,{card.x+5,card.y+5,card.w-10,card.h-30},novaTheme::field,4);
     Object o = {0, 0, 0, 1.66f, 1.66f, 1.66f, .44f, .64f, .98f, 0, 0, 0, 0};
     wchar_t title[48];
     if (mat) {
@@ -126,8 +129,10 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
         applyColor(o, 0xffaa95);
       }
     }
-    preview(d, {card.x + 2, card.y + 2, 90, 57}, o);
-    label(d, {card.x + 4, card.y + 60, 86, 22}, title, text, 1);
+    int previewH=card.h-(tileH>100?44:27);
+    preview(d,{card.x+6,card.y+6,card.w-12,previewH-6},o);
+    label(d,{card.x+8,card.y+previewH,card.w-16,22},title,text);
+    if(tileH>100)label(d,{card.x+8,card.y+previewH+19,card.w-16,17},mat?L"Material":k>=2?L"OBJ Mesh":L"Primitive",muted);
     if (hitCount < 256)
       hits[hitCount++] = {
           card, mat ? 62 + k - 100 : 300 + k,

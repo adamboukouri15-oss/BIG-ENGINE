@@ -1,10 +1,11 @@
 #pragma once
+#include "nova_theme.h"
 struct Hit {
   Region r;
   U id;
   bool enabled;
 };
-static int dockLeft = 220, dockRight = 260, dockBottom = 205, resizeDock = 0,
+static int dockLeft = 240, dockRight = 266, dockBottom = 228, resizeDock = 0,
            searchFocus = 0, assetDrag = -1;
 static unsigned contentTab = 0, category = 0, inspectorTab = 0;
 static wchar_t sceneSearch[48] = {}, assetSearch[48] = {};
@@ -26,6 +27,17 @@ static void rectFill(H dc, Region a, D c) {
   Rect r = {a.x, a.y, a.x + a.w, a.y + a.h};
   SetDCBrushColor(dc, c);
   FillRect(dc, &r, GetStockObject(18));
+}
+// Lightweight rounded fill made of bounded GDI rectangles; no extra UI runtime.
+static void roundedFill(H dc,Region a,D c,int radius=novaTheme::radius){
+  if(a.w<=0||a.h<=0)return;
+  int r=clampInt(radius,0,(a.w<a.h?a.w:a.h)/2);
+  if(r<3){rectFill(dc,a,c);return;}
+  rectFill(dc,{a.x,a.y+3,a.w,a.h-6},c);
+  rectFill(dc,{a.x+3,a.y,a.w-6,1},c);
+  rectFill(dc,{a.x+1,a.y+1,a.w-2,2},c);
+  rectFill(dc,{a.x+1,a.y+a.h-3,a.w-2,2},c);
+  rectFill(dc,{a.x+3,a.y+a.h-1,a.w-6,1},c);
 }
 static void label(H dc, Region a, P t, D c, U flags = 0) {
   if (a.w <= 0 || a.h <= 0)
@@ -74,27 +86,13 @@ static void button(H dc, Region a, P t, U id, bool en = true,
                    bool active = false) {
   if (a.w < 8 || a.h < 8)
     return;
-  rectFill(dc, a, active ? rgb(.53f, .5f, .95f) : rgb(.22f, .23f, .32f));
-  rectFill(dc, {a.x + 1, a.y + 1, a.w - 2, a.h - 2},
-           active ? rgb(.29f, .24f, .61f)
-           : en   ? rgb(.15f, .16f, .235f)
-                  : rgb(.12f, .13f, .15f));
-  bool icon = id == 12 || id == 13 || id == 44;
-  if (icon) {
-    D ink = en ? rgb(.95f, .94f, 1) : rgb(.45f, .45f, .55f);
-    int x = a.x + 7, y = a.y + 9;
-    if (id == 12)
-      for (int i = 0; i < 6; i++)
-        rectFill(dc, {x + i, y + i * 4 / 5, 1, 10 - 2 * (i * 4 / 5)}, ink);
-    if (id == 13)
-      rectFill(dc, {x, y, 9, 9}, ink);
-    if (id == 44) {
-      rectFill(dc, {x, y, 3, 9}, ink);
-      rectFill(dc, {x + 5, y, 3, 9}, ink);
-    }
-  }
-  label(dc, {a.x + (icon ? 16 : 3), a.y, a.w - (icon ? 18 : 6), a.h}, t,
-        en ? rgb(.91f, .94f, .98f) : rgb(.42f, .48f, .55f), 1);
+  const bool field=id==45||id==54||(id>=200&&id<207);
+  D fill=!en?novaTheme::field:active?(id==12?novaTheme::primary:novaTheme::selected):field?novaTheme::field:novaTheme::raised;
+  if(field&&active){
+    roundedFill(dc,a,novaTheme::accent);
+    roundedFill(dc,{a.x+1,a.y+1,a.w-2,a.h-2},novaTheme::field);
+  }else roundedFill(dc,a,fill);
+  label(dc,{a.x+3,a.y,a.w-6,a.h},t,!en?novaTheme::disabled:active&&id!=12?novaTheme::accent:novaTheme::text,1);
   if (hitCount < 256)
     hits[hitCount++] = {a, id, en};
 }
@@ -187,46 +185,33 @@ static void paintEditor(H target, int w, int h) {
   H d = old ? mem : target;
   H font = SelectObject(d, uiFont ? uiFont : GetStockObject(17));
   SetBkMode(d, 1);
-  D bg = rgb(.065f, .069f, .113f), panel = rgb(.105f, .112f, .17f),
-    edge = rgb(.22f, .22f, .31f), text = rgb(.86f, .88f, .91f),
-    muted = rgb(.60f, .64f, .69f), accent = rgb(.62f, .64f, 1);
+  D bg=novaTheme::bg,panel=novaTheme::panel,edge=novaTheme::border,
+    text=novaTheme::text,muted=novaTheme::muted,accent=novaTheme::accent;
   rectFill(d, {0, 0, w, h}, bg);
   rectFill(d, a.top, panel);
   rectFill(d, {0, a.top.h - 1, w, 1}, edge);
-  for (int i = 0; i < 3; i++)
-    rectFill(d, {9 + 5 * i, 15 - i * 2, 4, 12 + i * 2},
-             i == 2 ? accent : rgb(.42f, .35f, .92f));
-  label(d, {29, 0, 112, 38}, L"NOVA ENGINE", accent);
-  int bx = 145;
-  int bw = w < 850 ? 40 : 52;
-  button(d, {bx, 6, bw, 27}, L"New", 11, !play);
-  bx += bw + 3;
-  button(d, {bx, 6, bw, 27}, L"Open", 5, !play);
-  bx += bw + 3;
-  button(d, {bx, 6, bw, 27}, L"Save", 4, !play);
-  bx += bw + 3;
-  button(d, {bx, 6, bw, 27}, L"Undo", 19, !play && history.nu);
-  bx += bw + 3;
-  button(d, {bx, 6, bw, 27}, L"Redo", 20, !play && history.nr);
-  int center = w / 2 - 103;
-  if (center < bx + bw + 8)
-    center = bx + bw + 8;
-  button(d, {center, 6, 60, 27}, L"Play", 12, !play, !play);
-  button(d, {center + 64, 6, 76, 27}, paused ? L"Resume" : L"Pause", 44, play,
-         paused);
-  button(d, {center + 144, 6, 61, 27}, L"Stop", 13, play);
-  if (w > 950)
-    button(d, {w - 326, 6, 89, 27}, L"District", 67, !play);
-  if (w > 900)
-    button(d, {w - 126, 6, 116, 27}, L"Update Center", 18, !play);
-  if (w > 865)
-    button(d, {w - 232, 6, 100, 27}, L"Crystal Quest", 65, !play);
+  Toolbar bar=toolbarFor(w,h);
+  if(bar.stacked){
+    label(d,{18,0,150,35},L"NOVA ENGINE",accent);
+    label(d,{170,0,100,35},L"V9 / DEV",muted);
+    label(d,{w-280,0,266,35},play?L"Simulation / Play":L"Scene editor / .bign",muted,2);
+    rectFill(d,{0,36,w,1},edge);
+  }else if(w>=850)label(d,{12,0,126,40},L"NOVA ENGINE",accent);
+  const P fileNames[]={L"New",L"Open",L"Save",L"Undo",L"Redo"};
+  const U fileIds[]={11,5,4,19,20};
+  for(int i=0;i<5;i++)button(d,bar.file[i],fileNames[i],fileIds[i],!play&&(i<3||(i==3?history.nu:history.nr)));
+  button(d,bar.play[0],L"Play",12,!play,!play);
+  button(d,bar.play[1],paused?L"Resume":L"Pause",44,play,paused);
+  button(d,bar.play[2],L"Stop",13,play);
+  button(d,bar.district,L"District",67,!play);
+  button(d,bar.quest,L"Crystal Quest",65,!play);
+  button(d,bar.update,L"Update Center",18,!play);
   rectFill(d, a.left, panel);
   rectFill(d, a.right, panel);
   rectFill(d, {a.left.w - 2, a.left.y, 2, a.left.h}, edge);
   rectFill(d, {a.right.x, a.right.y, 2, a.right.h}, edge);
   label(d, {8, a.left.y + 2, a.left.w - 16, 24},
-        L"SCENE    /    World Outliner", text);
+        L"SCENE  /  HIERARCHY", text);
   button(d, {6, a.left.y + 29, a.left.w - 12, 24},
          *sceneSearch ? sceneSearch : L"Search objects...", 45, true,
          searchFocus == 1);
@@ -253,8 +238,7 @@ static void paintEditor(H target, int w, int h) {
     for (int j = 0; j < rows && j + scrollIndex < total; j++) {
       int i = filtered[j + scrollIndex];
       Region row = {6, a.left.y + 83 + j * 23, a.left.w - 12, 22};
-      rectFill(d, row,
-               i == (int)scene.selected ? rgb(.27f, .23f, .56f) : panel);
+      roundedFill(d,row,i==(int)scene.selected?novaTheme::selected:panel,4);
       wchar_t name[64];
       meshName(name, scene.obj[i].kind);
       strAppend(name, L"  ");
@@ -262,7 +246,7 @@ static void paintEditor(H target, int w, int h) {
       strAppend(name, n);
       rectFill(d, {row.x + 12, row.y + 7, 9, 9},
                scene.obj[i].kind ? rgb(.91f, .64f, .30f) : accent);
-      label(d, {row.x + 27, row.y, row.w - 30, row.h}, name, text);
+      label(d,{row.x+27,row.y,row.w-30,row.h},name,i==(int)scene.selected?accent:text);
       if (hitCount < 256)
         hits[hitCount++] = {row, 1000 + (U)i, !play};
     }
@@ -298,7 +282,7 @@ static void paintEditor(H target, int w, int h) {
              : L"Perspective   /   3D",
         text);
   if (!game.active && a.view.w >= 250 && a.view.h > 100) {
-    int gx = a.view.x + 8, gy = a.view.y + 35;
+    int gx=a.view.x+(a.view.w>=560?150:8),gy=a.view.y+(a.view.w>=560?8:35);
     button(d, {gx, gy, 48, 24}, L"Orbit", 22, !play, gizmoMode == 0);
     button(d, {gx + 50, gy, 48, 24}, L"Move", 23, !play, gizmoMode == 1);
     button(d, {gx + 100, gy, 48, 24}, L"Rotate", 24, !play, gizmoMode == 2);
@@ -331,8 +315,11 @@ static void paintEditor(H target, int w, int h) {
             L"YOU WIN! All crystals collected. Esc to return.", text, 1);
     }
   }
+  int rightHits=hitCount;
+  int rightClip=SaveDC(d);
+  if(rightClip)IntersectClipRect(d,a.right.x,a.right.y,a.right.x+a.right.w,a.right.y+a.right.h);
   int rx = a.right.x + 9, rw = a.right.w - 18, y = a.right.y + 3;
-  label(d, {rx, y, rw, 24}, L"DETAILS     /     Inspector", text);
+  label(d, {rx, y, rw, 24}, L"INSPECTOR", text);
   y += 30;
   if (scene.count) {
     Object &o = scene.obj[scene.selected];
@@ -341,8 +328,10 @@ static void paintEditor(H target, int w, int h) {
     strAppend(name, L"  ");
     uintText(n, scene.selected + 1);
     strAppend(name, n);
-    label(d, {rx, y, rw, 23}, name, accent);
-    y += 28;
+    label(d,{rx,y,rw,23},name,text);
+    y+=23;
+    label(d,{rx,y,rw,18},o.dynamic?L"Mesh object / Rigid body":L"Mesh object / Static",muted);
+    y+=24;
     int tw = (rw - 4) / 3;
     button(d, {rx, y, tw, 23}, L"Transform", 48, true, inspectorTab == 0);
     button(d, {rx + tw + 2, y, tw, 23}, L"Material", 49, true,
@@ -354,7 +343,31 @@ static void paintEditor(H target, int w, int h) {
       const wchar_t *labels[] = {L"X", L"Y", L"Z", L"Yaw", L"X", L"Y", L"Z"};
       float vals[] = {o.x, o.y, o.z, o.angle, o.sx, o.sy, o.sz};
       int rh = 25;
-      for (U i = 0; i < 7; i++) {
+      if(bar.stacked&&rw>=200){
+        const int first[]={0,3,4}, count[]={3,1,3};
+        const P group[]={L"POSITION",L"ROTATION / YAW",L"SCALE"};
+        for(int g=0;g<3;g++){
+          if(y+57>a.right.y+a.right.h-6)break;
+          label(d,{rx,y,rw,20},group[g],accent);y+=22;
+          int cell=(rw-8)/3;
+          for(int k=0;k<count[g];k++){
+            int i=first[g]+k,x=rx+k*(cell+4);
+            int width=count[g]==1?rw:cell;
+            wchar_t value[32],field[48]={};
+            if(editing==i){
+              int t=0;while(entryText[t]){value[t]=entryText[t];t++;}value[t++]=L'|';value[t]=0;
+            }else floatText(value,vals[i]);
+            strCopy(field,labels[i]);strAppend(field,L" ");strAppend(field,value);
+            button(d,{x,y,width,26},field,200+i,!play,editing==i);
+          }
+          y+=34;
+        }
+        if(y+52<a.right.y+a.right.h){
+          rectFill(d,{rx,y,rw,1},edge);y+=8;
+          label(d,{rx,y,rw,20},L"MATERIAL / PREVIEW",accent);y+=23;
+          button(d,{rx,y,rw,26},L"Open material settings",49,true);y+=30;
+        }
+      }else for (U i = 0; i < 7; i++) {
         if (i == 0 || i == 3 || i == 4) {
           rectFill(d, {rx, y, rw, 21}, bg);
           label(d, {rx + 5, y, rw - 8, 21},
@@ -399,15 +412,28 @@ static void paintEditor(H target, int w, int h) {
       y += 45;
       button(d, {rx, y, rw, 28}, L"Edit material color", 17, !play);
       y += 36;
-      label(d, {rx, y, rw, 24}, L"Lighting / viewport", muted);
-      y += 28;
-      button(d, {rx, y, rw, 24}, L"Studio", 27, true, lightMode == 0);
-      y += 28;
-      button(d, {rx, y, rw, 24}, L"Daylight", 28, true, lightMode == 1);
-      y += 28;
-      button(d, {rx, y, rw, 24}, L"Sunset", 29, true, lightMode == 2);
-      y += 28;
-      button(d, {rx, y, rw, 24}, L"Ground shadows", 30, true, showShadows);
+      label(d,{rx,y,rw,22},L"PBR / VIEWPORT PREVIEW",accent);y+=24;
+      auto mat=materialPreset(materialMode);
+      wchar_t info[80]=L"Metallic  ",value[32];
+      floatText(value,mat.metallic);strAppend(info,value);strAppend(info,L"  Roughness  ");
+      floatText(value,mat.roughness);strAppend(info,value);
+      label(d,{rx,y,rw,22},info,muted);y+=24;
+      const P presetNames[]={L"Flat",L"Matte",L"Metal",L"Checker",L"Rough metal"};
+      int half=(rw-4)/2;
+      for(int i=0;i<5;i++){
+        if(y+(i/2)*28+24>a.right.y+a.right.h-4)break;
+        button(d,{rx+(i%2)*(half+4),y+(i/2)*28,half,24},presetNames[i],76+i,true,materialMode==U(i));
+      }
+      y+=84;
+      label(d,{rx,y,rw,20},gpuUsed?L"GPU preview / viewport only":L"CPU / flat-light fallback",muted);
+      y+=22;
+      label(d,{rx,y,rw,20},L"LIGHTING / VIEWPORT",accent);y+=22;
+      int third=(rw-8)/3;
+      button(d,{rx,y,third,24},L"Studio",27,true,lightMode==0);
+      button(d,{rx+third+4,y,third,24},L"Day",28,true,lightMode==1);
+      button(d,{rx+2*(third+4),y,third,24},L"Sunset",29,true,lightMode==2);
+      y+=28;
+      button(d,{rx,y,rw,24},L"Ground shadows",30,true,showShadows);
     } else {
       label(d, {rx, y, rw, 24}, L"Physics / Collider", muted);
       y += 28;
@@ -445,6 +471,14 @@ static void paintEditor(H target, int w, int h) {
     }
   } else
     label(d, {rx, y, rw, 26}, L"No object selected", muted);
+  if(rightClip)RestoreDC(d,rightClip);
+  // Clip input areas too; controls below a short inspector must not intercept browser input.
+  int kept=rightHits;
+  for(int i=rightHits;i<hitCount;i++){
+    auto q=hits[i].r;
+    if(q.x>=a.right.x&&q.y>=a.right.y&&q.x+q.w<=a.right.x+a.right.w&&q.y+q.h<=a.right.y+a.right.h)hits[kept++]=hits[i];
+  }
+  hitCount=kept;
   browser(d, a.bottom, bg, panel, text, accent, muted);
   rectFill(d, {0, h - 22, w, 22}, bg);
   wchar_t info[128] = L"Objects: ";

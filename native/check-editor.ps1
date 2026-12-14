@@ -104,6 +104,29 @@ function Save-EditorCapture([string]$name) {
 [void][WorkspaceTest]::MoveWindow($window,0,0,1360,850,$true)
 Invoke-EditorCommand 67
 Save-EditorCapture 'district'
+# Exercise the actual custom toolbar hit regions, not just WM_COMMAND.
+$r=New-Object 'int[]' 4
+[void][WorkspaceTest]::GetClientRect($window,$r)
+if($r[2] -lt 1000 -or $r[3] -lt 680){throw 'Expected wide layout'}
+$center=[int][Math]::Floor($r[2]/2)-117
+function Click-Editor([int]$x,[int]$y){
+  $xy=[IntPtr](($y -shl 16) -bor ($x -band 65535))
+  if(![EditorTest]::PostMessageW($window,513,[IntPtr]1,$xy)){throw 'Editor click failed'}
+  if(![EditorTest]::PostMessageW($window,514,[IntPtr]0,$xy)){throw 'Editor release failed'}
+  Start-Sleep -Milliseconds 700
+}
+Click-Editor ($center+41) 60
+$App.Refresh()
+if($App.MainWindowTitle -notmatch ' PLAY '){throw 'Toolbar Play hit region failed'}
+Click-Editor ($center+82+6+74+6+33) 60
+$App.Refresh()
+if($App.MainWindowTitle -notmatch ' EDIT '){throw 'Toolbar Stop hit region failed'}
+[void][WorkspaceTest]::MoveWindow($window,0,0,850,620,$true)
+Start-Sleep -Milliseconds 500
+Save-EditorCapture 'ui-compact'
+[void][WorkspaceTest]::MoveWindow($window,0,0,1360,850,$true)
+Start-Sleep -Milliseconds 500
+Save-EditorCapture 'ui-wide'
 Invoke-SceneDialog 66 (Resolve-Path native/samples/Depot.obj).Path
 $scenePath=Join-Path $env:RUNNER_TEMP "harbor-test.bign"
 Invoke-SceneDialog 4 $scenePath
