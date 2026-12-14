@@ -1,0 +1,79 @@
+# Exercise the real editor dialogs with the repository sample on a disposable runner.
+param([System.Diagnostics.Process]$App)
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Drawing
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public class WorkspaceTest {
+  [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr h,IntPtr prev,string cls,string text);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,string s);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int mode);
+  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int height,bool repaint);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h,[Out] int[] rect);
+}
+'@
+$window=$App.MainWindowHandle
+function Invoke-EditorCommand([int]$id) {
+  if (![EditorTest]::PostMessageW($window,273,[IntPtr]$id,[IntPtr]::Zero)) {throw "Command $id failed"}
+  Start-Sleep -Milliseconds 450
+}
+function Invoke-SceneDialog([int]$id,[string]$path) {
+  Invoke-EditorCommand $id
+  for ($i=0;$i -lt 40;$i++){
+    $popup=[WorkspaceTest]::GetLastActivePopup($window)
+    if ($popup -ne $window -and $popup -ne [IntPtr]::Zero) {
+      $combo=[WorkspaceTest]::GetDlgItem($popup,1148)
+      if ($combo -ne [IntPtr]::Zero) {
+        $child=[WorkspaceTest]::FindWindowEx($combo,[IntPtr]::Zero,"ComboBox",$null)
+        if ($child -ne [IntPtr]::Zero) { $combo=$child }
+        $field=[WorkspaceTest]::FindWindowEx($combo,[IntPtr]::Zero,"Edit",$null)
+        if ($field -eq [IntPtr]::Zero) { $field=$combo }
+      } else { $field=[WorkspaceTest]::GetDlgItem($popup,1152) }
+      if ($field -ne [IntPtr]::Zero) { break }
+    }
+    Start-Sleep -Milliseconds 200
+  }
+  if (!$field) { throw "No file field found for command $id" }
+  [void][WorkspaceTest]::SendMessage($field,12,[IntPtr]::Zero,$path)
+  [void][EditorTest]::PostMessageW($popup,273,[IntPtr]1,[IntPtr]::Zero)
+  Start-Sleep 1
+  if ([WorkspaceTest]::GetLastActivePopup($window) -ne $window) {throw "File operation $id failed"}
+}
+function Save-EditorCapture([string]$name) {
+  $r=New-Object 'int[]' 4
+  [void][WorkspaceTest]::GetClientRect($window,$r)
+  $bmp=[Drawing.Bitmap]::new($r[2],$r[3])
+  $gfx=[Drawing.Graphics]::FromImage($bmp)
+  $dc=$gfx.GetHdc()
+  try {if (![WorkspaceTest]::PrintWindow($window,$dc,1)){throw 'Window capture failed'}}
+  finally {$gfx.ReleaseHdc($dc);$gfx.Dispose()}
+  $bmp.Save((Join-Path $pwd "$name.png"),[Drawing.Imaging.ImageFormat]::Png)
+  $bmp.Dispose()
+}
+[void][WorkspaceTest]::ShowWindow($window,9)
+[void][WorkspaceTest]::MoveWindow($window,0,0,1360,850,$true)
+Invoke-EditorCommand 67
+Save-EditorCapture 'district'
+Invoke-SceneDialog 66 (Resolve-Path native/samples/Depot.obj).Path
+$scenePath=Join-Path $env:RUNNER_TEMP "harbor-test.bign"
+Invoke-SceneDialog 4 $scenePath
+if ((Get-Item $scenePath).Length -ne (6668+8+24640*2)) {throw 'Two embedded meshes expected'}
+Invoke-EditorCommand 8
+Invoke-EditorCommand 19
+Invoke-SceneDialog 4 (Join-Path $env:RUNNER_TEMP 'after-undo.bign')
+if ((Get-FileHash $scenePath).Hash -ne (Get-FileHash (Join-Path $env:RUNNER_TEMP 'after-undo.bign')).Hash) {throw 'Undo changed mesh scene'}
+Invoke-SceneDialog 5 $scenePath
+Invoke-EditorCommand 68
+Invoke-EditorCommand 2
+Start-Sleep 4
+Save-EditorCapture 'profile'
+Invoke-EditorCommand 2
+Invoke-EditorCommand 65
+Start-Sleep 1
+Save-EditorCapture 'quest'
+Invoke-EditorCommand 2
+Get-Content (Join-Path $env:TEMP 'BIG_ENGINE_V8_6_1.log') | Select-Object -Last 22

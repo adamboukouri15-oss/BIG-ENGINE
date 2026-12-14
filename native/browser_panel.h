@@ -1,0 +1,136 @@
+#pragma once
+static void metric(H d, int x, int y, int width, P title, float v, P units,
+                   D color) {
+  wchar_t line[96], value[32];
+  strCopy(line, title);
+  if (v < 0)
+    strAppend(line, L"—");
+  else {
+    floatText(value, v);
+    strAppend(line, value);
+    strAppend(line, units);
+  }
+  label(d, {x, y, width, 23}, line, color);
+}
+static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
+  int top = r.y + 5, end = r.y + r.h - 22;
+  rectFill(d, r, panel);
+  button(d, {7, top, 118, 25}, L"Content Browser", 51, true, contentTab == 0);
+  button(d, {128, top, 74, 25}, L"Meshes", 52, true, contentTab == 1);
+  button(d, {205, top, 72, 25}, L"Console", 53, true, contentTab == 2);
+  button(d, {280, top, 72, 25}, L"Profiler", 70, true, contentTab == 3);
+  if (r.w > 636) {
+    button(d, {r.w - 270, top, 104, 25}, L"+ Import OBJ", 66, !play);
+    button(d, {r.w - 160, top, 152, 25},
+           *assetSearch ? assetSearch : L"Search assets...", 54, true,
+           searchFocus == 2);
+  }
+  top += 34;
+  if (contentTab == 3) {
+    button(d, {10, top, 135, 24}, L"Detect hardware", 68, !game.active);
+    label(d, {155, top, r.w - 160, 24}, hardware, accent);
+    int col = r.w / 3;
+    metric(d, 12, top + 30, col - 12, L"Editor   ", stats.fps, L" FPS", text);
+    metric(d, 12 + col, top + 30, col - 12, L"Last paint   ", stats.paintMs,
+           L" ms", text);
+    metric(d, 12 + 2 * col, top + 30, col - 12, L"RAM   ",
+           stats.ram ? stats.ram : -1, L" MiB", text);
+    metric(d, 12, top + 56, col - 12, L"First paint   ", stats.firstMs, L" ms",
+           text);
+    metric(d, 12 + col, top + 56, col - 12, L"OBJ load   ",
+           hasImportTime ? importMs : -1, L" ms", text);
+    wchar_t facesText[64] = L"Submitted faces   ", number[16];
+    uintText(number, visibleFaces);
+    strAppend(facesText, number);
+    label(d, {12 + 2 * col, top + 56, col - 12, 23}, facesText, text);
+    label(
+        d, {12, top + 84, r.w - 24, 23},
+        L"GDI software   /   Event-driven editor   /   Play runs 60 Hz physics",
+        muted);
+    return;
+  }
+  if (contentTab == 2) {
+    label(d, {13, top, r.w - 26, 26}, lastAction, accent);
+    label(d, {13, top + 28, r.w - 26, 26},
+          play    ? L"Simulation active"
+          : dirty ? L"Scene has unsaved edits"
+                  : L"Scene ready",
+          text);
+    label(d, {13, top + 56, r.w - 26, 26},
+          L"Session log   /   %TEMP%\\BIG_ENGINE_V8_6_1.log", muted);
+    return;
+  }
+  int left = r.w > 650 ? 154 : 105;
+  rectFill(d, {0, top, left, end - top}, bg);
+  P categories[] = {L"All assets", L"Models", L"Materials"};
+  for (int i = 0; i < (contentTab == 1 ? 1 : 3); i++)
+    button(d, {7, top + i * 26, left - 13, 24},
+           contentTab == 1 ? L"Imported" : categories[i], 55 + i, true,
+           category == U(i));
+  int cols = (r.w - left - 8) / 100, rows = (end - top) / 91;
+  if (cols < 1 || rows < 1)
+    return;
+  int pageSize = cols * rows;
+  U visible[MaxMeshes + 5], total = 0;
+  P materials[] = {L"Slate", L"Sand", L"Forest"};
+  D colors[] = {0xa8846b, 0x75b5d4, 0x5e8c4d};
+  for (U i = 0; i < assets.count + 5; i++) {
+    // Imported meshes first, then the built-in meshes and material presets.
+    U k = i < assets.count ? assets.count + 1 - i : i - assets.count;
+    bool material = i >= assets.count + 2;
+    if (contentTab == 1 && i >= assets.count)
+      continue;
+    if ((category == 1 && material) || (category == 2 && !material))
+      continue;
+    wchar_t title[48];
+    if (material)
+      strCopy(title, materials[k - 2]);
+    else
+      meshName(title, k);
+    if (matchesText(title, assetSearch))
+      visible[total++] = material ? 100 + k - 2 : k;
+  }
+  int pages = total ? (total - 1) / pageSize : 0;
+  assetPage = clampInt(assetPage, 0, pages);
+  if (pages) {
+    button(d, {9, top + 79, 32, 22}, L"<", 71, assetPage > 0);
+    button(d, {45, top + 79, 32, 22}, L">", 72, assetPage < pages);
+  }
+  if (!total)
+    label(d, {left + 17, top, r.w - left - 24, 25},
+          contentTab ? L"Import an OBJ to populate this library."
+                     : L"No matching assets",
+          muted);
+  for (int i = 0; i < pageSize && U(assetPage * pageSize + i) < total; i++) {
+    U k = visible[assetPage * pageSize + i];
+    Region card = {left + 8 + i % cols * 100, top + i / cols * 91, 94, 86};
+    bool mat = k >= 100;
+    bool selected = !mat && scene.count && scene.obj[scene.selected].kind == k;
+    rectFill(d, card, selected ? rgb(.48f, .43f, 1) : rgb(.21f, .22f, .32f));
+    rectFill(d, {card.x + 1, card.y + 1, 92, 84}, bg);
+    Object o = {0, 0, 0, 1.66f, 1.66f, 1.66f, .44f, .64f, .98f, 0, 0, 0, 0};
+    wchar_t title[48];
+    if (mat) {
+      strCopy(title, materials[k - 100]);
+      applyColor(o, colors[k - 100]);
+    } else {
+      meshName(title, k);
+      o.kind = k;
+      if (k == 1)
+        applyColor(o, 0x53aafa);
+      if (k >= 2) {
+        auto size = assets.meshes[k - 2].extent;
+        o.sx = size.x;
+        o.sy = size.y;
+        o.sz = size.z;
+        applyColor(o, 0xffaa95);
+      }
+    }
+    preview(d, {card.x + 2, card.y + 2, 90, 57}, o);
+    label(d, {card.x + 4, card.y + 60, 86, 22}, title, text, 1);
+    if (hitCount < 256)
+      hits[hitCount++] = {
+          card, mat ? 62 + k - 100 : 300 + k,
+          !play && (mat ? bool(scene.count) : fits(scene, assets, k))};
+  }
+}

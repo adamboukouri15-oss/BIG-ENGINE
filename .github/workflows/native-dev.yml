@@ -136,9 +136,20 @@ jobs:
               Start-Sleep 1
             }
             if (!$center.HasExited) { throw 'Update Center did not close' }
+            ./native/check-editor.ps1 -App $app
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
               throw "Shutdown failed"
             }
           } finally {
             if (!$app.HasExited) { $app.Kill() }
           }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: editor-captures
+          path: |
+            district.png
+            profile.png
+            quest.png
+          retention-days: 5
+          if-no-files-found: warn

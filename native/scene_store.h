@@ -7,8 +7,9 @@ static_assert(sizeof(Object) == 52 && sizeof(Scene) == 6668,
 
 enum class SaveResult { ok, invalid, create, write, flush, close, replace };
 
-template <class File> SaveResult saveScene(File &file, const Scene &scene) {
-  if (!valid(scene))
+template <class File>
+SaveResult saveScene(File &file, const Scene &scene, unsigned maxKind = 1) {
+  if (!valid(scene, maxKind))
     return SaveResult::invalid;
   if (!file.create())
     return SaveResult::create;
@@ -26,8 +27,9 @@ template <class File> SaveResult saveScene(File &file, const Scene &scene) {
   return result;
 }
 
-template <class File> bool loadScene(File &file, Scene &live, Scene &scratch) {
-  if (&live == &scratch || !file.readExact(scratch) || !valid(scratch))
+template <class File>
+bool loadScene(File &file, Scene &live, Scene &scratch, unsigned maxKind = 1) {
+  if (&live == &scratch || !file.readExact(scratch) || !valid(scratch, maxKind))
     return false;
   if (!scratch.count)
     scratch.selected = 0;
