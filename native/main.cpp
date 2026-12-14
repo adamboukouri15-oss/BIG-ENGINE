@@ -6,11 +6,13 @@
 #include "animation.h"
 #include "skeleton.h"
 #include "skinning.h"
+#include "motion_controller.h"
+static MotionController locomotion;
 static Skeleton demoRig;
 static DemoSkin demoSkin;
 static bool skinVisible=false;
 static bool rigVisible=false,rigPreview=false;
-static unsigned rigFrame=0;
+static Motion selectedMotion=Motion::walk;
 static AnimClip animationClip;
 static bool animationPreview=false;
 static unsigned animationTarget=0;
@@ -574,6 +576,15 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id>=158&&id<=160){
+    if(!rigVisible||(play&&!rigPreview))return;
+    Motion next=static_cast<Motion>(id-158);
+    if(rigPreview){
+      if(!locomotion.request(demoRig,next))return;
+      trace(next==Motion::idle?"Motion idle requested\r\n":next==Motion::walk?"Motion walk requested\r\n":"Motion run requested\r\n");
+    }else selectedMotion=next;
+    InvalidateRect(wnd,nullptr,0);return;
+  }
   if(id==157){
     if(play||!rigVisible)return;
     skinVisible=!skinVisible;
@@ -588,7 +599,10 @@ static void cmd(U id) {
       lastAction=L"Humanoid demo rig / weighted mesh";
       trace("Skeleton demo created\r\n");if(skinVisible)trace("Skin mesh generated\r\n");
     }
-    else if(id==153&&rigVisible){rigFrame=0;rigPreview=true;toggle();if(play)trace("Skeleton preview started\r\n");}
+    else if(id==153&&rigVisible){
+      if(!locomotion.reset(demoRig,selectedMotion))return;
+      rigPreview=true;toggle();if(play)trace("Skeleton preview started\r\n");
+    }
     else if(id==155){rigVisible=false;skinVisible=false;demoRig.rest();}
     InvalidateRect(wnd,nullptr,0);return;
   }
@@ -864,8 +878,11 @@ static L proc(H h, U m, W w, L l) {
       if(rigPreview){
         unsigned ticks=simulationClock.advance(elapsed);
         if(ticks){
-          rigFrame=(rigFrame+ticks)%60;
-          if(!demoRig.walk(rigFrame)){toggle();}
+          unsigned beforeBlend=locomotion.elapsed;
+          if(!locomotion.advance(demoRig,ticks)){toggle();}
+          else if(beforeBlend<MotionController::blendTicks&&locomotion.elapsed==MotionController::blendTicks){
+            trace("Motion blend completed\r\n");
+          }
           else {static bool firstRigTick=true;if(firstRigTick){trace("Skeleton preview tick passed\r\n");firstRigTick=false;}}
         }
       }else if(animationPreview){
@@ -1438,10 +1455,13 @@ extern "C" void entry() {
   AppendMenuW(anim,0,151,L"Open clip (.nva)");
   AppendMenuW(anim,0x800,0,nullptr);
   AppendMenuW(anim,0,152,L"Create demo skeleton");
-  AppendMenuW(anim,0,153,L"Preview skeleton walk");
+  AppendMenuW(anim,0,153,L"Preview locomotion");
   AppendMenuW(anim,0,154,L"Stop skeleton preview");
   AppendMenuW(anim,0,155,L"Hide demo skeleton");
   AppendMenuW(anim,0,157,L"Toggle weighted demo mesh");
+  AppendMenuW(anim,0,158,L"Motion: Idle");
+  AppendMenuW(anim,0,159,L"Motion: Walk");
+  AppendMenuW(anim,0,160,L"Motion: Run");
   AppendMenuW(menu,0x10,(W)anim,L"Animation");
   AppendMenuW(menu, 0, 2, L"Play / Stop\tP");
   AppendMenuW(menu, 0, 65, L"Game Demo - Crystal Quest");

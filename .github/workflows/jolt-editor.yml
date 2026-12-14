@@ -44,13 +44,13 @@ jobs:
             if(!$app.WaitForInputIdle(15000)){throw 'No editor loop'}
             Start-Sleep 3
             Cmd 91;Cmd 93;Cmd 96;Start-Sleep 2;Cmd 99;Start-Sleep 1
-            Cmd 152;Cmd 153;Start-Sleep 2;Cmd 154;Start-Sleep 1;Cmd 155
+            Cmd 152;Cmd 153;Start-Sleep 2;Cmd 160;Start-Sleep 1;Cmd 158;Start-Sleep 1;Cmd 159;Start-Sleep 1;Cmd 154;Start-Sleep 1;Cmd 155
             Cmd 88;Cmd 2;Start-Sleep 3
             Cmd 43;Start-Sleep 1;Cmd 2;Start-Sleep 1
             Cmd 89;Cmd 2;Start-Sleep 2;Cmd 2;Start-Sleep 1
             $app.Refresh()
             if(!$app.Responding -or $app.MainWindowTitle -notmatch ' EDIT '){throw 'Editor did not return to Edit'}
-            foreach($marker in 'Skin mesh generated','Skinned mesh submitted during preview','Skeleton demo created','Skeleton preview started','Skeleton preview tick passed','Skeleton preview restored scene','Animation key captured','Animation preview started','Animation preview tick passed','Animation preview restored scene','Jolt selected','Jolt session started','Jolt editor simulation step passed','Jolt editor impulse accepted','Jolt session stopped','Native physics selected'){
+            foreach($marker in 'Motion run requested','Motion idle requested','Motion walk requested','Motion blend completed','Skin mesh generated','Skinned mesh submitted during preview','Skeleton demo created','Skeleton preview started','Skeleton preview tick passed','Skeleton preview restored scene','Animation key captured','Animation preview started','Animation preview tick passed','Animation preview restored scene','Jolt selected','Jolt session started','Jolt editor simulation step passed','Jolt editor impulse accepted','Jolt session stopped','Native physics selected'){
               if(!(Select-String -LiteralPath $log -SimpleMatch $marker -Quiet)){throw "Missing trace: $marker"}
             }
             if(Select-String -LiteralPath $log -SimpleMatch 'Jolt step failed' -Quiet){throw 'Jolt runtime failure'}

@@ -34,13 +34,19 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
     if(end-top>=49){
       int bw=(r.w-24)/4;
       button(d,{10,top+24,bw-3,24},L"Create rig",152,!play,rigVisible);
-      button(d,{10+bw,top+24,bw-3,24},L"Walk",153,!play&&rigVisible);
+      button(d,{10+bw,top+24,bw-3,24},L"Preview",153,!play&&rigVisible);
       button(d,{10+2*bw,top+24,bw-3,24},L"Stop",154,rigPreview);
       button(d,{10+3*bw,top+24,bw-3,24},L"Hide",155,!play&&rigVisible);
     }
     if(end-top>=78){
       button(d,{10,top+52,r.w>400?148:r.w-20,24},L"Weighted mesh",157,!play&&rigVisible,skinVisible);
       if(r.w>400)label(d,{170,top+52,r.w-180,24},L"168 vertices / 280 triangles / demo only",text);
+    }
+    if(end-top>=106){
+      int bw=(r.w-24)/3;Motion active=rigPreview?locomotion.state:selectedMotion;
+      button(d,{10,top+80,bw-3,24},L"Idle",158,rigVisible&&(!play||rigPreview),active==Motion::idle);
+      button(d,{10+bw,top+80,bw-3,24},L"Walk",159,rigVisible&&(!play||rigPreview),active==Motion::walk);
+      button(d,{10+bw*2,top+80,bw-3,24},L"Run",160,rigVisible&&(!play||rigPreview),active==Motion::run);
     }
     return;
   }
