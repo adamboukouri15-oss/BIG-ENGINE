@@ -30,7 +30,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   top += 38;
   if(contentTab==4){
     if(r.w<300||end-top<70)return;
-    label(d,{10,top,r.w-20,20},L"Transform clip / 2 seconds / session only",muted);
+    label(d,{10,top,r.w-20,20},L"Transform clip / 2 seconds / .nva",muted);
     int kw=(r.w-24)/5;
     P times[]={L"0.0 s",L"0.5 s",L"1.0 s",L"1.5 s",L"2.0 s"};
     for(unsigned i=0;i<5;i++)button(d,{10+int(i)*kw,top+24,kw-3,25},times[i],91+i,!play&&scene.count,animationClip.has(i));
@@ -44,7 +44,10 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
       button(d,{10+bw,y,bw-3,24},L"Stop",99,animationPreview);
       button(d,{10+2*bw,y,bw-3,24},L"Loop",97,!game.active,animationClip.loop);
       button(d,{10+3*bw,y,bw-3,24},L"Clear",98,!play);
-      if(y+49<=end)label(d,{10,y+27,r.w-20,20},L"Move object, capture each pose, then Preview. Stop restores the scene.",text);
+      if(y+52<=end){
+        button(d,{10,y+27,bw*2-3,24},L"Save clip",150,!play&&animationClip.mask);
+        button(d,{10+bw*2,y+27,bw*2-3,24},L"Open clip",151,!play);
+      }
     }
     return;
   }

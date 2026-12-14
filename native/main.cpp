@@ -307,6 +307,7 @@ static bool confirmDiscard() {
 DLL B MoveFileExW(P, P, D);
 DLL B DeleteFileW(P);
 #include "win_project.h"
+#include "win_animation.h"
 using ExceptionFilter = I (*)(void *);
 DLL ExceptionFilter SetUnhandledExceptionFilter(ExceptionFilter);
 static I reportCrash(void *info) {
@@ -566,6 +567,7 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id==150||id==151){if(!play)animationFile(id==150);return;}
   if(id>=91&&id<=99){
     if(id==99){if(animationPreview&&play){toggle();trace("Animation preview restored scene\r\n");}return;}
     if(id==97){animationClip.loop=!animationClip.loop;InvalidateRect(wnd,nullptr,0);return;}
@@ -1400,6 +1402,8 @@ extern "C" void entry() {
   AppendMenuW(anim,0,97,L"Toggle loop");
   AppendMenuW(anim,0,99,L"Stop preview");
   AppendMenuW(anim,0,98,L"Clear session clip");
+  AppendMenuW(anim,0,150,L"Save clip (.nva)");
+  AppendMenuW(anim,0,151,L"Open clip (.nva)");
   AppendMenuW(menu,0x10,(W)anim,L"Animation");
   AppendMenuW(menu, 0, 2, L"Play / Stop\tP");
   AppendMenuW(menu, 0, 65, L"Game Demo - Crystal Quest");

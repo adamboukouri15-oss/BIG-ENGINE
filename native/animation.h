@@ -40,3 +40,30 @@ struct AnimClip {
   frame=loop?next%(duration+1):next>duration?duration:next;
  }
 };
+
+// Fixed 156-byte wire format: NVA1, version, mask, loop, then five poses.
+// Frame cursor is not persisted. Inactive keys are canonical zeroes.
+struct AnimFile {
+ unsigned magic,version,mask,loop;
+ AnimPose pose[5];
+ static constexpr unsigned tag=0x3141564e;
+ bool pack(const AnimClip& clip){
+  if(!clip.mask||clip.mask>31)return false;
+  *this={};magic=tag;version=1;mask=clip.mask;loop=clip.loop?1:0;
+  for(unsigned i=0;i<5;i++)if(clip.has(i))pose[i]=clip.pose[i];
+  AnimClip checked;return unpack(checked);
+ }
+ bool unpack(AnimClip& dest)const{
+  if(magic!=tag||version!=1||!mask||mask>31||loop>1)return false;
+  AnimClip next;next.loop=loop!=0;
+  for(unsigned i=0;i<5;i++){
+   auto&p=pose[i];
+   if(mask&(1u<<i)){
+    Object o{};o.x=p.x;o.y=p.y;o.z=p.z;o.sx=p.sx;o.sy=p.sy;o.sz=p.sz;o.angle=p.yaw;
+    if(!next.capture(i,o))return false;
+   }else if(p.x!=0||p.y!=0||p.z!=0||p.sx!=0||p.sy!=0||p.sz!=0||p.yaw!=0)return false;
+  }
+  dest=next;return true;
+ }
+};
+static_assert(sizeof(AnimPose)==28&&sizeof(AnimFile)==156,"Unexpected NVA1 layout");
