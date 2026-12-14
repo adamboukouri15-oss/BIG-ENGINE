@@ -1,0 +1,26 @@
+name: NOVA Jolt compatibility probe
+on:
+  push:
+    branches: ['dev/**']
+    paths: ['native/jolt_probe/**', '.github/workflows/jolt-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Configure pinned Jolt 5.3.0
+        run: cmake -S native/jolt_probe -B jolt-build -DCMAKE_BUILD_TYPE=Release
+      - name: Build isolated probe
+        run: cmake --build jolt-build --config Release --parallel 2
+      - name: Run physics integration test
+        run: ctest --test-dir jolt-build -C Release --output-on-failure
