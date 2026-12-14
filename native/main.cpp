@@ -527,6 +527,10 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id>=73&&id<=75){
+    novaGpu::backend.release();gpuMode=id-73;gpuUsed=false;
+    InvalidateRect(wnd,nullptr,0);return;
+  }
   if (id >= 66 && id <= 69) {
     assetCommand(id);
     return;
@@ -1151,6 +1155,7 @@ static L proc(H h, U m, W w, L l) {
       DestroyWindow(h);
     return 0;
   case 2:
+    novaGpu::backend.release();
     surface.release();
     if (uiFont)
       DeleteObject(uiFont);
@@ -1212,6 +1217,9 @@ extern "C" void entry() {
   AppendMenuW(menu, 0x10, (W)edit, L"Edit");
   H graphics = CreatePopupMenu();
   AppendMenuW(graphics, 0, 68, L"Graphics diagnostics");
+  AppendMenuW(graphics, 0, 74, L"Direct3D 11 hardware (experimental)");
+  AppendMenuW(graphics, 0, 73, L"CPU renderer");
+  AppendMenuW(graphics, 0, 75, L"D3D11 WARP (software test)");
   AppendMenuW(graphics, 0, 27, L"Studio lighting");
   AppendMenuW(graphics, 0, 28, L"Daylight");
   AppendMenuW(graphics, 0, 29, L"Sunset lighting");

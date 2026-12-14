@@ -45,7 +45,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
     label(d, {12 + 2 * col, top + 56, col - 12, 23}, facesText, text);
     label(
         d, {12, top + 84, r.w - 24, 23},
-        L"GDI software   /   Event-driven editor   /   Play runs 60 Hz physics",
+        rendererName(),
         muted);
     return;
   }

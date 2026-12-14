@@ -455,7 +455,7 @@ static void paintEditor(H target, int w, int h) {
   strAppend(info, dirty ? L" | Unsaved" : L" | Ready");
   label(d, {9, h - 22, w - 160, 22}, info, muted);
   label(d, {w - 148, h - 22, 140, 22},
-        depthUsed ? L"CPU depth  /  x64" : L"GDI  /  Windows x64", accent);
+        rendererName(), accent);
   if (font)
     SelectObject(d, font);
   if (old) {

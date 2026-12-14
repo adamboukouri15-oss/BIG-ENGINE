@@ -120,6 +120,7 @@ static void flushFaces(H hdc, bool wireMode) {
   }
 }
 #include "depth_gdi.h"
+#include "gpu_d3d11.h"
 static unsigned visibleFaces = 0;
 static void draw(H target, int w, int h) {
   if (!ready || w < 1 || h < 1)
@@ -157,8 +158,9 @@ static void draw(H target, int w, int h) {
     submit(c, o, sun, sel);
   }
   visibleFaces = faceCount;
-  depthUsed = hdc != target && surface.render();
-  if (!depthUsed)
+  gpuUsed = hdc != target && gpuMode && novaGpu::backend.render(surface,gpuMode);
+  depthUsed = !gpuUsed && hdc != target && surface.render();
+  if (!depthUsed && !gpuUsed)
     flushFaces(hdc, wireMode);
   if (hdc != target)
     BitBlt(target, 0, 0, w, h, hdc, 0, 0, 0x00CC0020);

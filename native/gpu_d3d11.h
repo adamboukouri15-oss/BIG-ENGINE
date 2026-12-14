@@ -1,0 +1,122 @@
+#pragma once
+// D3D11 offscreen triangle backend for the freestanding Win32 build.
+// Uses system DLLs, public COM ABI, and a bounded staging readback to retain GDI overlays.
+namespace novaGpu {
+template<class F> static F method(H o,U index){return reinterpret_cast<F>((*reinterpret_cast<void***>(o))[index]);}
+static void drop(H &o){if(o){method<U(*)(H)>(o,2)(o);o=nullptr;}}
+struct BufferDesc{U bytes,usage,bind,cpu,misc,stride;};
+struct TextureDesc{U width,height,mips,array,format,samples,quality,usage,bind,cpu,misc;};
+struct RasterDesc{U fill,cull;B front;int bias;float clamp,slope;B depth,scissor,multi,line;};
+struct Element{const char* name;U index,format,slot,offset,classification,step;};
+struct Viewport{float x,y,w,h,nearDepth,farDepth;};
+struct Mapping{void* data;U row,depth;};
+struct Vertex{float x,y,z,r,g,b,a;};
+static_assert(sizeof(BufferDesc)==24&&sizeof(TextureDesc)==44&&sizeof(RasterDesc)==40&&sizeof(Element)==32);
+static constexpr U capacity=(128*8+MeshBudget)*12;
+static Vertex vertices[capacity];
+static const char shader[]=
+"struct V { float3 p:POSITION; float4 c:COLOR; };"
+"struct O { float4 p:SV_POSITION; float4 c:COLOR; };"
+"O vs(V v){ O o; o.p=float4(v.p,1); o.c=v.c; return o; }"
+"float4 ps(O o):SV_TARGET {return o.c;}";
+struct Backend{
+ H runtime,compiler,device,context,vs,ps,layout,buffer,raster,rt,rtv,depth,dsv,readback;
+ int width,height;unsigned mode;bool attempted,reported;
+ void targets(){
+  if(context)method<void(*)(H,U,const H*,H)>(context,33)(context,0,nullptr,nullptr);
+  drop(rtv);drop(dsv);drop(rt);drop(depth);drop(readback);width=height=0;
+ }
+ void release(){
+  targets();drop(buffer);drop(raster);drop(layout);drop(vs);drop(ps);drop(context);drop(device);
+  if(compiler)FreeLibrary(compiler);if(runtime)FreeLibrary(runtime);
+  compiler=runtime=nullptr;attempted=false;reported=false;
+ }
+ bool init(unsigned requested){
+  if(attempted&&mode==requested)return device&&buffer&&layout&&raster&&vs&&ps;
+  release();mode=requested;attempted=true;
+  runtime=LoadLibraryExW(L"d3d11.dll",nullptr,0x800);
+  compiler=LoadLibraryExW(L"d3dcompiler_47.dll",nullptr,0x800);
+  if(!runtime||!compiler)return false;
+  using Create=I(*)(H,U,H,U,const U*,U,U,H*,U*,H*);
+  using Compile=I(*)(const void*,W,const char*,const void*,H,const char*,const char*,U,U,H*,H*);
+  auto create=reinterpret_cast<Create>(GetProcAddress(runtime,"D3D11CreateDevice"));
+  auto compile=reinterpret_cast<Compile>(GetProcAddress(compiler,"D3DCompile"));
+  U level=0;if(!create||!compile||create(nullptr,requested==2?5:1,nullptr,0,nullptr,0,7,&device,&level,&context)<0||level<0xa000)return false;
+  H v=nullptr,p=nullptr,errors=nullptr;
+  I result=compile(shader,sizeof(shader)-1,nullptr,nullptr,nullptr,"vs","vs_4_0",0,0,&v,&errors);drop(errors);
+  if(result<0||!v){drop(v);return false;}
+  result=compile(shader,sizeof(shader)-1,nullptr,nullptr,nullptr,"ps","ps_4_0",0,0,&p,&errors);drop(errors);
+  if(result<0||!p){drop(v);drop(p);return false;}
+  auto ptr=[](H b){return method<void*(*)(H)>(b,3)(b);};
+  auto size=[](H b){return method<W(*)(H)>(b,4)(b);};
+  using MakeShader=I(*)(H,const void*,W,H,H*);
+  Element elements[]={{"POSITION",0,6,0,0,0,0},{"COLOR",0,2,0,12,0,0}};
+  bool ok=method<MakeShader>(device,12)(device,ptr(v),size(v),nullptr,&vs)>=0
+   &&method<MakeShader>(device,15)(device,ptr(p),size(p),nullptr,&ps)>=0
+   &&method<I(*)(H,const Element*,U,const void*,W,H*)>(device,11)(device,elements,2,ptr(v),size(v),&layout)>=0;
+  drop(v);drop(p);if(!ok)return false;
+  BufferDesc desc={capacity*sizeof(Vertex),2,1,0x10000,0,0};
+  RasterDesc rd={3,1,0,0,0,0,1,0,0,0};
+  return method<I(*)(H,const BufferDesc*,const void*,H*)>(device,3)(device,&desc,nullptr,&buffer)>=0
+   &&method<I(*)(H,const RasterDesc*,H*)>(device,22)(device,&rd,&raster)>=0;
+ }
+ bool resize(int w,int h){
+  if(w==width&&h==height&&rtv&&dsv&&readback)return true;
+  targets();if(w<1||h<1||W(w)*h>2400000)return false;
+  TextureDesc color={U(w),U(h),1,1,28,1,0,0,0x20,0,0};
+  TextureDesc z=color;z.format=40;z.bind=0x40;
+  TextureDesc staging=color;staging.usage=3;staging.bind=0;staging.cpu=0x20000;
+  auto tex=method<I(*)(H,const TextureDesc*,const void*,H*)>(device,5);
+  if(tex(device,&color,nullptr,&rt)<0||tex(device,&z,nullptr,&depth)<0||tex(device,&staging,nullptr,&readback)<0
+    ||method<I(*)(H,H,const void*,H*)>(device,9)(device,rt,nullptr,&rtv)<0
+    ||method<I(*)(H,H,const void*,H*)>(device,10)(device,depth,nullptr,&dsv)<0){targets();return false;}
+  width=w;height=h;return true;
+ }
+ bool render(ViewSurface &surface,unsigned requested){
+  if(!requested||!surface.pixels||!init(requested)||!resize(surface.width,surface.height)||!GdiFlush())return false;
+  U count=0;
+  for(int i=0;i<faceCount;i++){
+   auto &f=faces[i];float r=float(f.color&255)/255,g=float((f.color>>8)&255)/255,b=float((f.color>>16)&255)/255;
+   if(f.selected){r=r*.5f+.14f;g=g*.5f+.19f;b=b*.5f+.49f;}
+   for(int j=2;j<f.n;j++){
+    if(count+3>capacity)return false;
+    const int corners[3]={0,j-1,j};
+    for(int k:corners){auto p=f.screen[k];vertices[count++]={2*p.x/width-1,1-2*p.y/height,clamp01(1-.1f*p.iz),r,g,b,1};}
+   }
+  }
+  if(!count)return false;
+  auto map=method<I(*)(H,H,U,U,U,Mapping*)>(context,14);
+  auto unmap=method<void(*)(H,H,U)>(context,15);
+  Mapping m={};if(map(context,buffer,0,4,0,&m)<0)return false;
+  memcpy(m.data,vertices,W(count)*sizeof(Vertex));unmap(context,buffer,0);
+  float clear[4]={0,0,0,0};Viewport viewport={0,0,float(width),float(height),0,1};
+  method<void(*)(H,U,const H*,H)>(context,33)(context,1,&rtv,dsv);
+  method<void(*)(H,H,const float*)>(context,50)(context,rtv,clear);
+  method<void(*)(H,H,U,float,unsigned char)>(context,53)(context,dsv,1,1,0);
+  method<void(*)(H,H)>(context,43)(context,raster);
+  method<void(*)(H,U,const Viewport*)>(context,44)(context,1,&viewport);
+  method<void(*)(H,H)>(context,17)(context,layout);
+  U stride=sizeof(Vertex),offset=0;
+  method<void(*)(H,U,U,const H*,const U*,const U*)>(context,18)(context,0,1,&buffer,&stride,&offset);
+  method<void(*)(H,U)>(context,24)(context,4);
+  method<void(*)(H,H,const H*,U)>(context,11)(context,vs,nullptr,0);
+  method<void(*)(H,H,const H*,U)>(context,9)(context,ps,nullptr,0);
+  method<void(*)(H,U,U)>(context,13)(context,count,0);
+  method<void(*)(H,U,const H*,H)>(context,33)(context,0,nullptr,nullptr);
+  method<void(*)(H,H,H)>(context,47)(context,readback,rt);
+  m={};if(map(context,readback,0,1,0,&m)<0)return false;
+  bool any=false;
+  if(m.data&&m.row>=U(width)*4)for(int y=0;y<height;y++){
+    const unsigned char* row=static_cast<const unsigned char*>(m.data)+W(y)*m.row;
+    for(int x=0;x<width;x++){const auto* p=row+x*4;if(p[3]){surface.pixels[y*width+x]=(U(p[0])<<16)|(U(p[1])<<8)|p[2];any=true;}}
+  }
+  unmap(context,readback,0);
+  if(any&&!reported){trace(requested==2?"D3D11 WARP rendered pixels\r\n":"D3D11 hardware rendered pixels\r\n");reported=true;}
+  return any;
+ }
+};
+static Backend backend;
+}
+static unsigned gpuMode=0; // CPU default until hardware compatibility is verified.
+static bool gpuUsed=false;
+static P rendererName(){return gpuUsed?(gpuMode==2?L"D3D11 WARP":L"D3D11 hardware"):depthUsed?L"CPU depth":L"GDI software";}

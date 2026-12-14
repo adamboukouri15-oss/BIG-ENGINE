@@ -114,6 +114,15 @@ Invoke-SceneDialog 4 (Join-Path $env:RUNNER_TEMP 'after-undo.bign')
 if ((Get-FileHash $scenePath).Hash -ne (Get-FileHash (Join-Path $env:RUNNER_TEMP 'after-undo.bign')).Hash) {throw 'Undo changed mesh scene'}
 Invoke-SceneDialog 5 $scenePath
 Invoke-EditorCommand 68
+Invoke-EditorCommand 75
+Start-Sleep 2
+Save-EditorCapture 'd3d11-warp'
+$log=Join-Path $env:TEMP 'NOVA_ENGINE_V8_6_1.log'
+if (!(Select-String -LiteralPath $log -SimpleMatch 'D3D11 WARP rendered pixels' -Quiet)) {throw 'D3D11 WARP did not draw geometry'}
+Invoke-EditorCommand 74
+Start-Sleep 2
+Save-EditorCapture 'd3d11-hardware-or-fallback'
+Invoke-EditorCommand 73
 Invoke-EditorCommand 2
 Start-Sleep 4
 Save-EditorCapture 'profile'
