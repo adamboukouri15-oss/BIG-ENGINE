@@ -80,6 +80,17 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
+      - name: Test Windows download zone marker
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $p=Join-Path $env:RUNNER_TEMP 'nova-zone-test.partial'
+          $dest=Join-Path $env:RUNNER_TEMP 'nova-zone-test.zip'
+          [IO.File]::WriteAllBytes($p,[byte[]](1,2,3))
+          Set-Content -LiteralPath $p -Stream Zone.Identifier -Value '[ZoneTransfer]','ZoneId=3' -Encoding Ascii
+          [IO.File]::Move($p,$dest)
+          if((Get-Content -LiteralPath $dest -Stream Zone.Identifier -Raw) -notmatch 'ZoneId=3'){throw 'Internet zone marker lost'}
+          Remove-Item -LiteralPath $dest
       - name: Create glTF geometry test fixtures
         shell: pwsh
         run: |
@@ -194,3 +205,29 @@ jobs:
             quest.png
           retention-days: 5
           if-no-files-found: warn
+
+  publish-dev:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev/release-channel'
+    needs: [check, windows, antivirus]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: NOVA-ENGINE-V${{ needs.check.outputs.version }}-DEV-${{ github.sha }}
+          path: candidate
+      - name: Publish tested unsigned DEV ZIP (not stable)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+          EXPECTED: ${{ needs.check.outputs.digest }}
+        run: |
+          set -eu
+          test "$(sha256sum candidate/*.exe | cut -d' ' -f1)" = "$EXPECTED"
+          tag="dev-v$VERSION-$GITHUB_SHA"
+          package="NOVA-ENGINE-V$VERSION-DEV-$GITHUB_SHA.zip"
+          (cd candidate && zip -j "../$package" ./*.exe SHA256SUMS.txt SOURCE.txt)
+          gh release create "$tag" "$package" --target "$GITHUB_SHA" --draft --prerelease --title "NOVA ENGINE V$VERSION DEV" --notes "Unsigned development package. Native build, Windows and antivirus checks passed. Not an official stable release. Keep security protections enabled; no automatic installation."
+          gh release edit "$tag" --draft=false --prerelease --latest=false
