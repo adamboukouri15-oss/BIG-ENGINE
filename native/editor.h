@@ -237,7 +237,7 @@ static void paintEditor(H target, int w, int h) {
     button(d,modes.tab[1],L"Animation",170,!game.active,!focusWorkspace&&(contentTab==4||contentTab==5));
     button(d,modes.tab[2],L"Profiler",171,!game.active,!focusWorkspace&&contentTab==3);
     button(d,modes.tab[3],L"Focus",172,!game.active,focusWorkspace);
-    if(w>=1100)label(d,{w-185,0,170,35},play?L"Simulation / Play":L"Native / Windows x64",muted,2);
+    if(w>=1100)button(d,{w-146,5,132,28},L"Script Editor",173,!play&&!game.active);
     rectFill(d,{0,37,w,1},edge);
   }else if(w>=850)label(d,{12,0,126,40},L"NOVA ENGINE",accent);
   const P fileNames[]={L"New",L"Open",L"Save",L"Undo",L"Redo"};

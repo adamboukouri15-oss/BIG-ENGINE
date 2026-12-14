@@ -128,6 +128,12 @@ DLL B GetClientRect(H, Rect *);
 DLL W SetTimer(H, W, U, H);
 DLL B KillTimer(H, W);
 DLL B SetWindowTextW(H, P);
+DLL int GetWindowTextW(H,wchar_t*,int);
+DLL int GetWindowTextLengthW(H);
+DLL L SendMessageW(H,U,W,L);
+DLL B MoveWindow(H,int,int,int,int,B);
+DLL D SetBkColor(H,D);
+DLL H CreateSolidBrush(D);
 DLL H LoadCursorW(H, P);
 DLL H LoadIconW(H, P);
 DLL H CreateMenu();
@@ -307,6 +313,7 @@ DLL B MoveFileExW(P, P, D);
 DLL B DeleteFileW(P);
 #include "win_project.h"
 #include "win_animation.h"
+#include "win_script_editor.h"
 using ExceptionFilter = I (*)(void *);
 DLL ExceptionFilter SetUnhandledExceptionFilter(ExceptionFilter);
 static I reportCrash(void *info) {
@@ -478,6 +485,7 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id==173){openScriptEditor();return;}
   if(id==172){if(!game.active){focusWorkspace=!focusWorkspace;trace(focusWorkspace?"Studio focus enabled\r\n":"Studio focus disabled\r\n");InvalidateRect(wnd,nullptr,0);}return;}
   if(id==167||id==168){
     if(play||game.active)return;
@@ -1112,6 +1120,7 @@ static L proc(H h, U m, W w, L l) {
       }
       return 0;
     }
+    if(w==0x78){cmd(173);return 0;}
     if(w==0x7A){cmd(172);return 0;}
     if (w == 0x70) {
       cmd(1);
@@ -1257,7 +1266,7 @@ static L proc(H h, U m, W w, L l) {
   case 0x10:
     if (play)
       toggle();
-    if (confirmDiscard())
+    if (scriptConfirmDiscard() && confirmDiscard())
       DestroyWindow(h);
     return 0;
   case 2:
@@ -1403,6 +1412,7 @@ extern "C" void entry() {
   AppendMenuW(menu,0x10,(W)anim,L"Animation");
   AppendMenuW(menu, 0, 2, L"Play / Stop\tP");
   AppendMenuW(menu, 0, 65, L"Game Demo - Crystal Quest");
+  AppendMenuW(menu, 0, 173, L"Script Editor\tF9");
   AppendMenuW(menu, 0, 18, L"Check for Updates");
   AppendMenuW(menu, 0, 1, L"Help\tF1");
   wnd = CreateWindowExW(0, c.name, L"NOVA ENGINE V" NOVA_VERSION_W L" Diagnostic", 0x00CF0000,

@@ -121,6 +121,40 @@ foreach($marker in 'Full detail static glTF preview imported','Static preview UV
  if(!(Select-String -LiteralPath (Join-Path $env:TEMP $logName) -SimpleMatch $marker -Quiet)){throw "Missing static preview trace: $marker"}
 }
 Invoke-EditorCommand 168
+# Exercise the native script editor without executing external code.
+Invoke-EditorCommand 173
+$scriptWin=[WorkspaceTest]::GetLastActivePopup($window)
+if($scriptWin -eq $window -or $scriptWin -eq [IntPtr]::Zero){throw 'Script editor did not open'}
+$scriptBox=[WorkspaceTest]::GetDlgItem($scriptWin,1800)
+if($scriptBox -eq [IntPtr]::Zero){throw 'No script text control'}
+[void][WorkspaceTest]::SendMessage($scriptBox,12,[IntPtr]::Zero,"move 0 0 1`r`nrotate 15")
+[void][EditorTest]::PostMessageW($scriptWin,273,[IntPtr]1804,[IntPtr]::Zero)
+Start-Sleep -Milliseconds 300
+[void][EditorTest]::PostMessageW($scriptWin,273,[IntPtr]1805,[IntPtr]::Zero)
+Start-Sleep -Milliseconds 300
+foreach($marker in 'NOVA script editor opened','NOVA script validated','NOVA script applied'){
+ if(!(Select-String -LiteralPath (Join-Path $env:TEMP $logName) -SimpleMatch $marker -Quiet)){throw "Missing script trace: $marker"}
+}
+# Reset the test document (the edit control was changed by the test).
+[void][EditorTest]::PostMessageW($scriptWin,273,[IntPtr]1806,[IntPtr]::Zero)
+Start-Sleep -Milliseconds 300
+# Save through the script window's own dialog to clear its unsaved flag.
+# Reopen, open the save dialog, and enter the disposable file path.
+Invoke-EditorCommand 173
+[void][EditorTest]::PostMessageW($scriptWin,273,[IntPtr]1803,[IntPtr]::Zero)
+Start-Sleep -Milliseconds 700
+$savePopup=[WorkspaceTest]::GetLastActivePopup($scriptWin)
+$edit=[WorkspaceTest]::EditBox($savePopup)
+if(!$edit){throw 'No script save path field'}
+$scriptPath=Join-Path $env:RUNNER_TEMP 'nova-script-test.nvs'
+[void][WorkspaceTest]::SendMessage($edit,12,[IntPtr]::Zero,$scriptPath)
+$saveButton=[WorkspaceTest]::GetDlgItem($savePopup,1)
+[void][EditorTest]::PostMessageW($saveButton,245,[IntPtr]::Zero,[IntPtr]::Zero)
+for($i=0;$i -lt 25 -and !(Test-Path -LiteralPath $scriptPath);$i++){Start-Sleep -Milliseconds 250}
+if(!(Test-Path -LiteralPath $scriptPath)){throw 'Script file not saved'}
+if((Get-Content -LiteralPath $scriptPath -Raw) -notmatch 'rotate 15'){throw 'Wrong saved script contents'}
+[void][EditorTest]::PostMessageW($scriptWin,273,[IntPtr]1806,[IntPtr]::Zero)
+Start-Sleep -Milliseconds 300
 Invoke-EditorCommand 67
 Save-EditorCapture 'district'
 # Exercise the actual custom toolbar hit regions, not just WM_COMMAND.
