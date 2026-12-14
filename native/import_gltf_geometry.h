@@ -60,8 +60,8 @@ struct Importer {
   if(n-1>(length-offset-element)/stride)return false;
   result={bin+base+offset,n,stride,component};return true;
  }
- bool parse(Mesh& out,const unsigned char* data,unsigned len,const wchar_t* filename,LocalBuffer local=nullptr,void* context=nullptr){
-  if(!data||!filename||!len||len>maxFile)return false;
+ bool prepare(const unsigned char* data,unsigned len,LocalBuffer local=nullptr,void* context=nullptr){
+  if(!data||!len||len>maxFile)return false;
   const unsigned char* json=data;unsigned jsonLen=len,binLen=0;bin=nullptr;size=0;
   bool glb=len>=4&&readLE(data)==0x46546c67;
   if(glb){
@@ -79,6 +79,10 @@ struct Importer {
      !j.uintField(buffer,"byteLength",size)||!size||size>maxBinary)return false;
   if(glb){if(!j.absent(buffer,"uri")||binLen<size||binLen-size>3)return false;}
   else{int uri=j.field(buffer,"uri");if(!decode64(j,uri,decoded,size)){char name[128]={};if(!local||!localName(j,uri,name)||!local(name,decoded,size,context))return false;}bin=decoded;}
+  return true;
+ }
+ bool parse(Mesh& out,const unsigned char* data,unsigned len,const wchar_t* filename,LocalBuffer local=nullptr,void* context=nullptr){
+  if(!filename||!prepare(data,len,local,context))return false;
   int meshes=j.field(0,"meshes"),mesh=j.item(meshes,0);
   if(mesh<0||j.item(meshes,1)>=0)return false;
   int primitives=j.field(mesh,"primitives");

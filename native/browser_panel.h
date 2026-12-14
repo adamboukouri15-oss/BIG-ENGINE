@@ -30,7 +30,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   rectFill(d,{0,top+30,r.w,1},novaTheme::border);
   top += 38;
   if(contentTab==5){
-    label(d,{10,top,r.w-20,20},L"Humanoid demo rig / 15 parent-linked bones",muted);
+    label(d,{10,top,r.w-20,20},importedVisible?L"Imported glTF rig / bone preview":L"Humanoid demo rig / 15 parent-linked bones",muted);
     if(end-top>=49){
       int bw=(r.w-24)/4;
       button(d,{10,top+24,bw-3,24},L"Create rig",152,!play,rigVisible);
@@ -47,6 +47,13 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
       button(d,{10,top+80,bw-3,24},L"Idle",158,rigVisible&&(!play||rigPreview),active==Motion::idle);
       button(d,{10+bw,top+80,bw-3,24},L"Walk",159,rigVisible&&(!play||rigPreview),active==Motion::walk);
       button(d,{10+bw*2,top+80,bw-3,24},L"Run",160,rigVisible&&(!play||rigPreview),active==Motion::run);
+    }
+    if(end-top>=134){
+      int bw=(r.w-24)/4;
+      button(d,{10,top+108,bw-3,24},L"Import rig",161,!play);
+      button(d,{10+bw,top+108,bw-3,24},L"Preview",162,!play&&importedVisible);
+      button(d,{10+bw*2,top+108,bw-3,24},L"Stop",163,importedPreview);
+      button(d,{10+bw*3,top+108,bw-3,24},L"Hide",164,!play&&importedVisible);
     }
     return;
   }

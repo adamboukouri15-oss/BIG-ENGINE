@@ -148,7 +148,24 @@ static void paintGizmo(H d) {
   if (pen)
     SelectObject(d, pen);
 }
+static void paintImportedRig(H d){
+ if(!importedVisible||game.active)return;
+ RigJoint joints[novaGltf::ImportedRig::maxBones];
+ if(!importedRig.evaluate(importedTime,joints,novaGltf::ImportedRig::maxBones))return;
+ auto v=uiLayout.view;Camera c=makeCamera(v.w,v.h,yaw,pitch,zoom,panx,panz);
+ H pen=SelectObject(d,GetStockObject(19));
+ for(unsigned i=0;i<importedRig.bones;i++){
+  Vec point=rigAdd(joints[i].point,{panx,1.08f,panz});Screen q;
+  if(project(c,cameraPoint(c,point),q))rectFill(d,{int(v.x+q.x-3),int(v.y+q.y-3),7,7},0x8ceac8);
+  int parent=importedRig.bone[i].parent;if(parent<0)continue;
+  Vec a=cameraPoint(c,rigAdd(joints[parent].point,{panx,1.08f,panz})),b=cameraPoint(c,point);Screen x,y;
+  if(clipSegment(a,b)&&project(c,a,x)&&project(c,b,y)){SetDCPenColor(d,0x8ceac8);MoveToEx(d,v.x+x.x,v.y+x.y,nullptr);LineTo(d,v.x+y.x,v.y+y.y);}
+ }
+ if(pen)SelectObject(d,pen);
+ label(d,{v.x+10,v.y+66,v.w-20,20},L"IMPORTED glTF RIG / bone preview only",0x8ceac8);
+}
 static void paintRig(H d){
+ if(importedVisible){paintImportedRig(d);return;}
  if(!rigVisible||game.active)return;
  RigJoint joints[Skeleton::maxBones];
  // Stand-alone rig centered near viewport target, not bound to a scene mesh.

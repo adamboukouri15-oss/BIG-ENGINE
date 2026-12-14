@@ -7,6 +7,10 @@
 #include "skeleton.h"
 #include "skinning.h"
 #include "motion_controller.h"
+#include "gltf_rig.h"
+static novaGltf::ImportedRig importedRig,rigScratch;
+static bool importedVisible=false,importedPreview=false;
+static float importedTime=0;
 static MotionController locomotion;
 static Skeleton demoRig;
 static DemoSkin demoSkin;
@@ -306,6 +310,7 @@ static bool showShadows = true, showGrid = true;
 #include "graphics_probe.h"
 static Library assets;
 #include "import_obj.h"
+#include "win_rig_import.h"
 #include "software_renderer.h"
 static void cmd(U id);
 static void paintEditor(H target, int w, int h);
@@ -414,13 +419,13 @@ static void toggle() {
     resetPhysics(physics, scene);
     play = true;
 #ifdef NOVA_JOLT_EDITOR
-    joltActive=!animationPreview&&!rigPreview&&startJolt();
+    joltActive=!animationPreview&&!rigPreview&&!importedPreview&&startJolt();
 #endif
     lastTick = GetTickCount64();
     simulationClock.reset();
     if (!SetTimer(wnd, 1, 33, nullptr)) {
       play = false;
-      animationPreview=false;rigPreview=false;
+      animationPreview=false;rigPreview=false;importedPreview=false;
 #ifdef NOVA_JOLT_EDITOR
       stopJolt();
 #endif
@@ -435,7 +440,7 @@ static void toggle() {
 #endif
     scene = saved;
     play = false;
-    animationPreview=false;rigPreview=false;demoRig.rest();
+    animationPreview=false;rigPreview=false;importedPreview=false;importedTime=0;demoRig.rest();
     simulationClock.reset();
   }
   status();
@@ -576,6 +581,14 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id>=161&&id<=164){
+    if(id==163){if(importedPreview&&play){toggle();trace("Imported rig preview stopped\r\n");}return;}
+    if(play)return;
+    if(id==161){if(importRigDialog()){importedVisible=true;rigVisible=false;skinVisible=false;importedTime=0;lastAction=L"glTF skeleton and animation imported";}}
+    else if(id==162&&importedVisible){importedTime=0;importedPreview=true;toggle();if(play)trace("Imported rig preview started\r\n");}
+    else if(id==164){importedVisible=false;importedTime=0;}
+    InvalidateRect(wnd,nullptr,0);return;
+  }
   if(id>=158&&id<=160){
     if(!rigVisible||(play&&!rigPreview))return;
     Motion next=static_cast<Motion>(id-158);
@@ -595,7 +608,7 @@ static void cmd(U id) {
     if(id==154){if(rigPreview&&play){toggle();trace("Skeleton preview restored scene\r\n");}return;}
     if(play)return;
     if(id==152){
-      demoRig.humanoid();rigVisible=true;skinVisible=demoSkin.generate(demoRig);
+      demoRig.humanoid();rigVisible=true;importedVisible=false;skinVisible=demoSkin.generate(demoRig);
       lastAction=L"Humanoid demo rig / weighted mesh";
       trace("Skeleton demo created\r\n");if(skinVisible)trace("Skin mesh generated\r\n");
     }
@@ -875,7 +888,11 @@ static L proc(H h, U m, W w, L l) {
     if (w == 1 && play && !paused) {
       W now = GetTickCount64(), elapsed = now - lastTick;
       lastTick = now;
-      if(rigPreview){
+      if(importedPreview){
+        unsigned ticks=simulationClock.advance(elapsed);
+        if(ticks){importedTime+=ticks/60.f;while(importedTime>importedRig.duration)importedTime-=importedRig.duration;
+          static bool logged=false;if(!logged){trace("Imported rig animation tick passed\r\n");logged=true;}}
+      }else if(rigPreview){
         unsigned ticks=simulationClock.advance(elapsed);
         if(ticks){
           unsigned beforeBlend=locomotion.elapsed;
@@ -1462,6 +1479,10 @@ extern "C" void entry() {
   AppendMenuW(anim,0,158,L"Motion: Idle");
   AppendMenuW(anim,0,159,L"Motion: Walk");
   AppendMenuW(anim,0,160,L"Motion: Run");
+  AppendMenuW(anim,0,161,L"Import glTF skeleton / animation...");
+  AppendMenuW(anim,0,162,L"Preview imported rig");
+  AppendMenuW(anim,0,163,L"Stop imported rig");
+  AppendMenuW(anim,0,164,L"Hide imported rig");
   AppendMenuW(menu,0x10,(W)anim,L"Animation");
   AppendMenuW(menu, 0, 2, L"Play / Stop\tP");
   AppendMenuW(menu, 0, 65, L"Game Demo - Crystal Quest");

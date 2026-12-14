@@ -104,6 +104,15 @@ function Save-EditorCapture([string]$name) {
 }
 [void][WorkspaceTest]::ShowWindow($window,9)
 [void][WorkspaceTest]::MoveWindow($window,0,0,1360,850,$true)
+Invoke-SceneDialog 161 (Join-Path $env:RUNNER_TEMP 'nova-gltf/rig.glb')
+Invoke-EditorCommand 162
+Start-Sleep 1
+Save-EditorCapture 'imported-rig'
+Invoke-EditorCommand 163
+Invoke-EditorCommand 164
+foreach($marker in 'glTF skeleton animation imported','Imported rig preview started','Imported rig animation tick passed','Imported rig preview stopped'){
+ if(!(Select-String -LiteralPath (Join-Path $env:TEMP $logName) -SimpleMatch $marker -Quiet)){throw "Missing rig trace: $marker"}
+}
 Invoke-EditorCommand 67
 Save-EditorCapture 'district'
 # Exercise the actual custom toolbar hit regions, not just WM_COMMAND.
