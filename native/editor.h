@@ -162,7 +162,7 @@ static void paintImportedRig(H d){
   if(clipSegment(a,b)&&project(c,a,x)&&project(c,b,y)){SetDCPenColor(d,0x8ceac8);MoveToEx(d,v.x+x.x,v.y+x.y,nullptr);LineTo(d,v.x+y.x,v.y+y.y);}
  }
  if(pen)SelectObject(d,pen);
- label(d,{v.x+10,v.y+66,v.w-20,20},L"IMPORTED glTF RIG / bone preview only",0x8ceac8);
+ label(d,{v.x+10,v.y+66,v.w-20,20},importedSkin.vertices?L"IMPORTED glTF / weighted mesh":L"IMPORTED glTF RIG / bone preview only",0x8ceac8);
 }
 static void paintRig(H d){
  if(importedVisible){paintImportedRig(d);return;}

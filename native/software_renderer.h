@@ -111,6 +111,22 @@ static void submitSkin(const Camera& c,Light sun){
  }
  if(rigPreview&&faceCount>before){static bool logged=false;if(!logged){trace("Skinned mesh submitted during preview\r\n");logged=true;}}
 }
+static void submitImportedSkin(const Camera& c,Light sun){
+ if(!importedVisible||game.active||!importedSkin.vertices)return;
+ static RigJoint posed[novaGltf::ImportedRig::maxBones];
+ static Vec world[MaxVertices];
+ if(!importedRig.evaluate(importedTime,posed,novaGltf::ImportedRig::maxBones)||!importedSkin.deform(posed,importedRig.bones,world,MaxVertices))return;
+ Object tint={panx,1.08f,panz,1,1,1,.45f,.82f,.65f,0,0,0,0,1};
+ int before=faceCount;
+ for(unsigned i=0;i<importedSkin.triangles;i++){
+  Vec p[3],camera[3];
+  for(unsigned k=0;k<3;k++){p[k]=rigAdd(world[importedSkin.face[i].index[k]],{panx,1.08f,panz});camera[k]=cameraPoint(c,p[k]);}
+  Vec col=faceLight(tint,p,3,sun);
+  Vec normal=unit3(cross3(sub3(p[1],p[0]),sub3(p[2],p[0])));
+  addFace(c,camera,3,rgb(col.x,col.y,col.z),false,normal,{tint.r,tint.g,tint.b},1);
+ }
+ if(importedPreview&&faceCount>before){static bool logged=false;if(!logged){trace("Imported skinned mesh submitted during preview\r\n");logged=true;}}
+}
 static void flushFaces(H hdc, bool wireMode) {
   // Stable back-to-front merge sort. Only move indices.
   static int indices[MeshBudget + 1024], scratch[MeshBudget + 1024];
@@ -186,6 +202,7 @@ static void draw(H target, int w, int h) {
     submit(c, o, sun, sel);
   }
   submitSkin(c,sun);
+  submitImportedSkin(c,sun);
   visibleFaces = faceCount;
   gpuUsed = hdc != target && gpuMode && novaGpu::backend.render(surface,gpuMode,c,sun,materialMode);
   depthUsed = !gpuUsed && hdc != target && surface.render();

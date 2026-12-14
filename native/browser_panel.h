@@ -30,7 +30,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   rectFill(d,{0,top+30,r.w,1},novaTheme::border);
   top += 38;
   if(contentTab==5){
-    label(d,{10,top,r.w-20,20},importedVisible?L"Imported glTF rig / bone preview":L"Humanoid demo rig / 15 parent-linked bones",muted);
+    label(d,{10,top,r.w-20,20},importedVisible?(importedSkin.vertices?L"Imported glTF / weighted mesh":L"Imported glTF rig / bone preview"):L"Humanoid demo rig / 15 parent-linked bones",muted);
     if(end-top>=49){
       int bw=(r.w-24)/4;
       button(d,{10,top+24,bw-3,24},L"Create rig",152,!play,rigVisible);

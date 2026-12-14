@@ -10,6 +10,13 @@ static bool importRigDialog(){
   ok=!high&&size&&size<=sizeof(data)&&ReadFile(f,data,size,&n,nullptr)&&n==size;
   bool closed=CloseHandle(f);ok=ok&&closed&&gltf.prepare(data,size,adjacentBin,path)&&rigScratch.parse(gltf);
  }
- if(!ok){MessageBoxW(wnd,L"Unsupported rig. One skin, up to 32 joints, one root, unit scale, no non-joint parents. First animation: translation/rotation LINEAR or STEP, 64 keys per channel. Mesh binding not supported.",L"NOVA Animation",0x10);return false;}
- importedRig=rigScratch;trace("glTF skeleton animation imported\r\n");return true;
+ if(ok){
+  skinScratch.vertices=skinScratch.triangles=skinScratch.bones=0;
+  if(!gltf.j.absent(0,"meshes"))ok=skinScratch.parse(gltf,rigScratch);
+ }
+ if(!ok){MessageBoxW(wnd,L"Unsupported rig. One skin, up to 32 joints, one root, unit scale, no non-joint parents. First animation: translation/rotation LINEAR or STEP, 64 keys per channel. Weighted mesh: one identity root mesh node, one triangle primitive, up to 1024 vertices, four influences, valid inverse bind matrices.",L"NOVA Animation",0x10);return false;}
+ importedRig=rigScratch;importedSkin=skinScratch;
+ trace("glTF skeleton animation imported\r\n");
+ if(importedSkin.vertices)trace("glTF weighted mesh imported\r\n");
+ return true;
 }

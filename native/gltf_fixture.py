@@ -27,3 +27,21 @@ rigdoc={"asset":{"version":"2.0"},"buffers":[{"byteLength":64}],
 j=json.dumps(rigdoc,separators=(',',':')).encode()
 j+=b' '*(-len(j)%4)
 (out/'rig.glb').write_bytes(struct.pack('<III',0x46546c67,2,28+len(j)+len(rigbin))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(rigbin),0x004e4942)+rigbin)
+
+# Skinned triangle with two animated joints and mixed weights; all original.
+weighted=rigbin+struct.pack('<9f',0,0,0,0,1,0,1,0,0)+bytes([1,0,0,0,0,1,0,0,0,1,0,0])+struct.pack('<12f',1,0,0,0,1,0,0,0,.5,.5,0,0)+struct.pack('<32f',1,0,0,0,0,1,0,0,0,0,1,0,0,-1,0,1,1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)+struct.pack('<3H',0,1,2)
+assert len(weighted)==294
+rigdoc["buffers"][0]["byteLength"]=len(weighted)
+for offset,length in [(64,36),(100,12),(112,48),(160,128),(288,6)]:
+    rigdoc["bufferViews"].append({"buffer":0,"byteOffset":offset,"byteLength":length})
+for view,typ,count,component in [(3,"VEC3",3,5126),(4,"VEC4",3,5121),(5,"VEC4",3,5126),(6,"MAT4",2,5126),(7,"SCALAR",3,5123)]:
+    rigdoc["accessors"].append({"bufferView":view,"componentType":component,"count":count,"type":typ})
+rigdoc["accessors"][3].update(min=[0,0,0],max=[1,1,0])
+rigdoc["nodes"].append({"mesh":0,"skin":0})
+rigdoc["scenes"][0]["nodes"].append(2)
+rigdoc["skins"][0]["inverseBindMatrices"]=6
+rigdoc["meshes"]=[{"primitives":[{"attributes":{"POSITION":3,"JOINTS_0":4,"WEIGHTS_0":5},"indices":7}]}]
+j=json.dumps(rigdoc,separators=(',',':')).encode()
+j+=b' '*(-len(j)%4)
+p=weighted+b'\0'*(-len(weighted)%4)
+(out/'weighted.glb').write_bytes(struct.pack('<III',0x46546c67,2,28+len(j)+len(p))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(p),0x004e4942)+p)

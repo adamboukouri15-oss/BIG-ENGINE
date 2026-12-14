@@ -214,6 +214,7 @@ jobs:
             object-materials.png
             imported-texture.png
             gltf-import.png
+            imported-rig.png
             profile.png
             quest.png
           retention-days: 5

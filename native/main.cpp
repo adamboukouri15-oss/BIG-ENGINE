@@ -8,6 +8,8 @@
 #include "skinning.h"
 #include "motion_controller.h"
 #include "gltf_rig.h"
+#include "gltf_skin.h"
+static novaGltf::ImportedSkin importedSkin,skinScratch;
 static novaGltf::ImportedRig importedRig,rigScratch;
 static bool importedVisible=false,importedPreview=false;
 static float importedTime=0;
