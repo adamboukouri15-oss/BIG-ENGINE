@@ -16,11 +16,11 @@ struct WinProject : WinSceneFile {
     if (handle == (void *)-1)
       return false;
     unsigned long high = 0, bytes = 0, size = GetFileSize(handle, &high);
-    bool ok = !high && size >= sizeof(Scene) && size <= sizeof(buffer) &&
+    bool ok = !high && size >= sizeof(LegacyScene) && size <= MeshProject::capacity() &&
               ReadFile(handle, &buffer, size, &bytes, nullptr) && bytes == size;
     if (!close() || !ok || !buffer.unpack(size, *assets))
       return false;
-    scratch = buffer.scene;
+    scratch = buffer.loaded;
     return true;
   }
 };

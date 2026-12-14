@@ -156,6 +156,7 @@ jobs:
             d3d11-warp.png
             pbr-metal.png
             pbr-textured.png
+            object-materials.png
             profile.png
             quest.png
           retention-days: 5

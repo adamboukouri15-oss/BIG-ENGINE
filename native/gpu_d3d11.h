@@ -10,7 +10,7 @@ struct RasterDesc{U fill,cull;B front;int bias;float clamp,slope;B depth,scissor
 struct Element{const char* name;U index,format,slot,offset,classification,step;};
 struct Viewport{float x,y,w,h,nearDepth,farDepth;};
 struct Mapping{void* data;U row,depth;};
-struct Vertex{float x,y,z,w,r,g,b,a,nx,ny,nz,wx,wy,wz,fr,fg,fb;};
+struct Vertex{float x,y,z,w,r,g,b,a,nx,ny,nz,wx,wy,wz,fr,fg,fb,metal,rough,tex,pbr;};
 struct Constants{float eye[4],light[4],tint[4],params[4];};
 struct Subresource{const void* data;U row,slice;};
 struct SamplerDesc{U filter,u,v,w;float bias;U anisotropy,comparison;float border[4],minLod,maxLod;};
@@ -24,12 +24,12 @@ cbuffer Material : register(b0) {
 };
 Texture2D albedoMap : register(t0);
 SamplerState albedoSampler : register(s0);
-struct V {float4 p:POSITION; float4 c:COLOR; float3 n:NORMAL; float3 world:TEXCOORD0; float3 flatColor:TEXCOORD1;};
-struct O {float4 p:SV_POSITION; float4 c:COLOR; float3 n:NORMAL; float3 world:TEXCOORD0; float3 flatColor:TEXCOORD1;};
-O vs(V v){O o;o.p=v.p;o.c=v.c;o.n=v.n;o.world=v.world;o.flatColor=v.flatColor;return o;}
+struct V {float4 p:POSITION; float4 c:COLOR; float3 n:NORMAL; float3 world:TEXCOORD0; float3 flatColor:TEXCOORD1; float4 mat:TEXCOORD2;};
+struct O {float4 p:SV_POSITION; float4 c:COLOR; float3 n:NORMAL; float3 world:TEXCOORD0; float3 flatColor:TEXCOORD1; float4 mat:TEXCOORD2;};
+O vs(V v){O o;o.p=v.p;o.c=v.c;o.n=v.n;o.world=v.world;o.flatColor=v.flatColor;o.mat=v.mat;return o;}
 float3 safeUnit(float3 v){return v*rsqrt(max(dot(v,v),1e-10));}
 float4 ps(O o):SV_TARGET {
- if(params.w<0.5) return float4(o.flatColor,1);
+ if(o.mat.w<0.5) return float4(o.flatColor,1);
  float3 N=safeUnit(o.n);
  float3 viewDir=safeUnit(eye.xyz-o.world);
  if(dot(N,viewDir)<0)N=-N;
@@ -37,14 +37,14 @@ float4 ps(O o):SV_TARGET {
  float NoL=saturate(dot(N,L)),NoV=max(saturate(dot(N,viewDir)),0.001);
  float NoH=saturate(dot(N,H)),VoH=saturate(dot(viewDir,H));
  float3 base=pow(saturate(o.c.rgb),2.2);
- if(params.z>0.5){
+ if(o.mat.z>0.5){
   float3 weights=abs(N);weights/=max(weights.x+weights.y+weights.z,.001);
   float3 t=albedoMap.Sample(albedoSampler,o.world.zy*.5).rgb*weights.x
    +albedoMap.Sample(albedoSampler,o.world.xz*.5).rgb*weights.y
    +albedoMap.Sample(albedoSampler,o.world.xy*.5).rgb*weights.z;
   base*=pow(saturate(t),2.2);
  }
- float metal=saturate(params.x),rough=max(.04,saturate(params.y));
+ float metal=saturate(o.mat.x),rough=max(.04,saturate(o.mat.y));
  float3 F0=lerp(float3(.04,.04,.04),base,metal);
  float3 F=F0+(1-F0)*pow(1-VoH,5);
  float a=rough*rough,a2=a*a;
@@ -93,10 +93,10 @@ struct Backend{
   auto ptr=[](H b){return method<void*(*)(H)>(b,3)(b);};
   auto size=[](H b){return method<W(*)(H)>(b,4)(b);};
   using MakeShader=I(*)(H,const void*,W,H,H*);
-  Element elements[]={{"POSITION",0,2,0,0,0,0},{"COLOR",0,2,0,16,0,0},{"NORMAL",0,6,0,32,0,0},{"TEXCOORD",0,6,0,44,0,0},{"TEXCOORD",1,6,0,56,0,0}};
+  Element elements[]={{"POSITION",0,2,0,0,0,0},{"COLOR",0,2,0,16,0,0},{"NORMAL",0,6,0,32,0,0},{"TEXCOORD",0,6,0,44,0,0},{"TEXCOORD",1,6,0,56,0,0},{"TEXCOORD",2,2,0,68,0,0}};
   bool ok=method<MakeShader>(device,12)(device,ptr(v),size(v),nullptr,&vs)>=0
    &&method<MakeShader>(device,15)(device,ptr(p),size(p),nullptr,&ps)>=0
-   &&method<I(*)(H,const Element*,U,const void*,W,H*)>(device,11)(device,elements,5,ptr(v),size(v),&layout)>=0;
+   &&method<I(*)(H,const Element*,U,const void*,W,H*)>(device,11)(device,elements,6,ptr(v),size(v),&layout)>=0;
   drop(v);drop(p);if(!ok)return false;
   BufferDesc desc={capacity*sizeof(Vertex),2,1,0x10000,0,0};
   RasterDesc rd={3,1,0,0,0,0,1,0,0,0};
@@ -125,9 +125,11 @@ struct Backend{
  }
  bool render(ViewSurface &surface,unsigned requested,const Camera& camera,Light sun,unsigned material){
   if(!requested||!surface.pixels||!init(requested)||!resize(surface.width,surface.height)||!GdiFlush())return false;
-  U count=0;
+  U count=0, materialMask=0;
   for(int i=0;i<faceCount;i++){
-   auto &f=faces[i];float r=float(f.color&255)/255,g=float((f.color>>8)&255)/255,b=float((f.color>>16)&255)/255;
+   auto &f=faces[i];unsigned mode=material?material:f.material;
+   auto local=materialPreset(mode);materialMask|=1u<<mode;
+   float r=float(f.color&255)/255,g=float((f.color>>8)&255)/255,b=float((f.color>>16)&255)/255;
    if(f.selected){r=r*.5f+.14f;g=g*.5f+.19f;b=b*.5f+.49f;}
    for(int j=2;j<f.n;j++){
     if(count+3>capacity)return false;
@@ -135,7 +137,7 @@ struct Backend{
     for(int k:corners){auto p=f.screen[k];float w=1/p.iz;auto wp=f.world[k];
      vertices[count++]={(2*p.x/width-1)*w,(1-2*p.y/height)*w,clamp01(1-.1f*p.iz)*w,w,
       f.albedo.x,f.albedo.y,f.albedo.z,f.selected?1.f:0.f,
-      f.normal.x,f.normal.y,f.normal.z,wp.x,wp.y,wp.z,r,g,b};}
+      f.normal.x,f.normal.y,f.normal.z,wp.x,wp.y,wp.z,r,g,b,local.metallic,local.roughness,local.textured,local.pbr};}
    }
   }
   if(!count)return false;
@@ -172,9 +174,11 @@ struct Backend{
   }
   unmap(context,readback,0);
   if(any&&!reported){trace(requested==2?"D3D11 WARP rendered pixels\r\n":"D3D11 hardware rendered pixels\r\n");reported=true;}
-  if(any&&material!=reportedMaterial){
-    if(cfg.pbr)trace(cfg.textured?"D3D11 PBR texture rendered pixels\r\n":"D3D11 PBR material rendered pixels\r\n");
-    reportedMaterial=material;
+  if(any&&materialMask!=reportedMaterial){
+    if(materialMask&((1u<<1)|(1u<<2)))trace("D3D11 PBR material rendered pixels\r\n");
+    if(materialMask&((1u<<3)|(1u<<4)))trace("D3D11 PBR texture rendered pixels\r\n");
+    if(!material&&(materialMask&(materialMask-1)))trace("D3D11 mixed object materials submitted and frame rendered\r\n");
+    reportedMaterial=materialMask;
   }
   return any;
  }

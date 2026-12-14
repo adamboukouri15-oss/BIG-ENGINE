@@ -151,6 +151,17 @@ Start-Sleep 2
 Save-EditorCapture 'pbr-textured'
 if (!(Select-String -LiteralPath $log -SimpleMatch 'D3D11 PBR texture rendered pixels' -Quiet)) {throw 'PBR texture did not draw'}
 Invoke-EditorCommand 76
+Invoke-EditorCommand 3
+Invoke-EditorCommand 83
+$materialScene=Join-Path $env:RUNNER_TEMP 'object-material.bign'
+Invoke-SceneDialog 4 $materialScene
+$raw=[IO.File]::ReadAllBytes($materialScene)
+if($raw.Length -ne 6696 -or [BitConverter]::ToUInt32($raw,6668) -ne 0x324d4742 -or [BitConverter]::ToUInt32($raw,6684) -ne 2){throw 'Object material did not save'}
+Invoke-SceneDialog 5 $materialScene
+Start-Sleep 2
+Save-EditorCapture 'object-materials'
+if (!(Select-String -LiteralPath $log -SimpleMatch 'D3D11 mixed object materials submitted and frame rendered' -Quiet)) {throw 'Mixed object materials not submitted'}
+Invoke-SceneDialog 5 $scenePath
 Invoke-EditorCommand 74
 Start-Sleep 2
 Save-EditorCapture 'd3d11-hardware-or-fallback'

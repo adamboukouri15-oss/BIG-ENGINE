@@ -527,6 +527,13 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id>=81&&id<=85){
+    if(!play&&scene.count&&scene.obj[scene.selected].material!=id-81){
+      history.record(scene);scene.obj[scene.selected].material=id-81;
+      dirty=true;materialMode=0;status();
+    }
+    InvalidateRect(wnd,nullptr,0);return;
+  }
   if(id>=76&&id<=80){
     materialMode=id-76;
     InvalidateRect(wnd,nullptr,0);return;
@@ -1231,12 +1238,19 @@ extern "C" void entry() {
   AppendMenuW(graphics, 0, 31, L"Toggle edit grid");
   AppendMenuW(graphics, 0, 17, L"Material color");
   H materials=CreatePopupMenu();
-  AppendMenuW(materials,0,76,L"Classic flat lighting");
+  AppendMenuW(materials,0,76,L"Use object materials (no override)");
   AppendMenuW(materials,0,77,L"PBR matte");
   AppendMenuW(materials,0,78,L"PBR polished metal");
   AppendMenuW(materials,0,79,L"PBR checker texture");
   AppendMenuW(materials,0,80,L"PBR rough textured metal");
   AppendMenuW(graphics,0x10,(W)materials,L"Viewport material preview (D3D11)");
+  H objectMaterials=CreatePopupMenu();
+  AppendMenuW(objectMaterials,0,81,L"Classic flat");
+  AppendMenuW(objectMaterials,0,82,L"Matte");
+  AppendMenuW(objectMaterials,0,83,L"Polished metal");
+  AppendMenuW(objectMaterials,0,84,L"Checker texture");
+  AppendMenuW(objectMaterials,0,85,L"Rough textured metal");
+  AppendMenuW(graphics,0x10,(W)objectMaterials,L"Assign selected object material");
   AppendMenuW(menu, 0x10, (W)graphics, L"Graphics");
   H phys = CreatePopupMenu();
   AppendMenuW(phys, 0, 32, L"Gravity: Earth (9.81)");

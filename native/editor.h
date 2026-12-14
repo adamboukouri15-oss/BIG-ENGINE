@@ -412,8 +412,8 @@ static void paintEditor(H target, int w, int h) {
       y += 45;
       button(d, {rx, y, rw, 28}, L"Edit material color", 17, !play);
       y += 36;
-      label(d,{rx,y,rw,22},L"PBR / VIEWPORT PREVIEW",accent);y+=24;
-      auto mat=materialPreset(materialMode);
+      label(d,{rx,y,rw,22},L"PBR / OBJECT MATERIAL",accent);y+=24;
+      auto mat=materialPreset(o.material);
       wchar_t info[80]=L"Metallic  ",value[32];
       floatText(value,mat.metallic);strAppend(info,value);strAppend(info,L"  Roughness  ");
       floatText(value,mat.roughness);strAppend(info,value);
@@ -422,10 +422,10 @@ static void paintEditor(H target, int w, int h) {
       int half=(rw-4)/2;
       for(int i=0;i<5;i++){
         if(y+(i/2)*28+24>a.right.y+a.right.h-4)break;
-        button(d,{rx+(i%2)*(half+4),y+(i/2)*28,half,24},presetNames[i],76+i,true,materialMode==U(i));
+        button(d,{rx+(i%2)*(half+4),y+(i/2)*28,half,24},presetNames[i],81+i,!play,o.material==U(i));
       }
       y+=84;
-      label(d,{rx,y,rw,20},gpuUsed?L"GPU preview / viewport only":L"CPU / flat-light fallback",muted);
+      label(d,{rx,y,rw,20},materialMode?L"Viewport override active":gpuUsed?L"Object material / saved":L"CPU / flat-light fallback",muted);
       y+=22;
       label(d,{rx,y,rw,20},L"LIGHTING / VIEWPORT",accent);y+=22;
       int third=(rw-8)/3;

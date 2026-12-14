@@ -9,6 +9,7 @@ struct Face {
   D color;
   bool selected;
   Vec world[6], normal, albedo;
+  unsigned material;
 };
 static Face faces[(128 * 8 + MeshBudget)];
 static int faceCount;
@@ -26,7 +27,7 @@ static void line(H h, const Camera &c, Vec a, Vec b, D color) {
   LineTo(h, r.x, r.y);
 }
 static void addFace(const Camera &c, const Vec *p, int n, D color,
-                    bool selected, Vec normal, Vec albedo) {
+                    bool selected, Vec normal, Vec albedo, unsigned material) {
   Vec clipped[6];
   int cnt = clipPolygon(p, n, clipped);
   if (cnt < 3 || faceCount >= (128 * 8 + MeshBudget))
@@ -38,6 +39,7 @@ static void addFace(const Camera &c, const Vec *p, int n, D color,
   f.selected = selected;
   f.normal = normal;
   f.albedo = albedo;
+  f.material=material;
   for (int j = 0; j < cnt; j++) {
     Screen q;
     if (!project(c, clipped[j], q))
@@ -89,7 +91,7 @@ static void submit(const Camera &c, const Object &o, Light sun, bool sel) {
     Vec center = {};
     for(int k=0;k<count;k++){center.x+=world[k].x/count;center.y+=world[k].y/count;center.z+=world[k].z/count;}
     if(dot3(normal,sub3(center,{o.x,o.y,o.z}))<0)normal={-normal.x,-normal.y,-normal.z};
-    addFace(c, camera, count, rgb(col.x, col.y, col.z), sel, normal, {o.r,o.g,o.b});
+    addFace(c, camera, count, rgb(col.x, col.y, col.z), sel, normal, {o.r,o.g,o.b}, o.material);
   });
 }
 static void flushFaces(H hdc, bool wireMode) {

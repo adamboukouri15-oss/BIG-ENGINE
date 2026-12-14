@@ -1,9 +1,8 @@
 #pragma once
-#include "core.h"
+#include "legacy_scene.h"
 
 // BIG8 is the little-endian Windows x64 layout used by the existing editor.
-static_assert(sizeof(Object) == 52 && sizeof(Scene) == 6668,
-              "BIG8 layout changed");
+static_assert(sizeof(LegacyScene)==6668,"BIG8 disk layout changed");
 
 enum class SaveResult { ok, invalid, create, write, flush, close, replace };
 

@@ -28,9 +28,11 @@ struct WinSceneFile {
     return handle != (void *)-1;
   }
   bool write(const Scene &value) {
-    unsigned long bytes = 0;
-    return WriteFile(handle, &value, sizeof(value), &bytes, nullptr) &&
-           bytes == sizeof(value);
+    for(unsigned i=0;i<value.count;i++)if(value.obj[i].material)return false;
+    static LegacyScene wire;
+    wire.pack(value);
+    unsigned long bytes=0;
+    return WriteFile(handle,&wire,sizeof(wire),&bytes,nullptr)&&bytes==sizeof(wire);
   }
   bool flush() { return FlushFileBuffers(handle); }
   bool close() { return CloseHandle(handle); }
@@ -43,9 +45,9 @@ struct WinSceneFile {
     if (handle == (void *)-1)
       return false;
     unsigned long high = 0, bytes = 0;
-    bool ok = GetFileSize(handle, &high) == sizeof(value) && !high &&
-              ReadFile(handle, &value, sizeof(value), &bytes, nullptr) &&
-              bytes == sizeof(value);
-    return close() && ok;
+    static LegacyScene wire;
+    bool ok=GetFileSize(handle,&high)==sizeof(wire)&&!high&&
+       ReadFile(handle,&wire,sizeof(wire),&bytes,nullptr)&&bytes==sizeof(wire);
+    return close()&&ok&&wire.unpack(value,1);
   }
 };
