@@ -39,6 +39,7 @@ static bool importMeshFile(P path) {
   for(P p=name;*p;p++)if(*p==L'.')ext=p;
   auto suffix=[&](P wanted){P p=ext;while(*p&&*wanted&&lowerAscii(*p)==*wanted){p++;wanted++;}return !*p&&!*wanted;};
   bool isObj=suffix(L".obj"),isGltf=suffix(L".gltf"),isGlb=suffix(L".glb");
+  gltf.reduced=false;
   bool parsed=isObj?parseObj(m,reinterpret_cast<const char*>(data),size,name):
     (isGltf||isGlb)&&gltf.parse(m,data,size,name,isGltf?adjacentBin:nullptr,const_cast<wchar_t*>(path));
   if (!parsed || meshCost(scene, assets) + m.triangles > MeshBudget)
@@ -48,6 +49,7 @@ static bool importMeshFile(P path) {
   history.record(scene);
   if(!instantiate(scene,assets,kind)){--assets.count;return false;}
   trace(isObj?"OBJ imported\r\n":"glTF geometry imported\r\n");
+  if(gltf.reduced)trace("glTF static auto LOD imported\r\n");
   auto &o = scene.obj[scene.selected];
   o.x = panx;
   o.z = panz;
@@ -71,13 +73,14 @@ static bool importDialog() {
   L before = stamp();
   if (scene.count == 128 || !importMeshFile(path)) {
     MessageBoxW(wnd,
-                L"Import failed. Use OBJ (1 MiB) or glTF 2.0 GLB/glTF (2 MiB), "
+                L"Import failed. Use OBJ (1 MiB) or glTF 2.0 GLB/glTF (8 MiB), "
                 L"one mesh with triangle primitives. Maximum 1024 vertices, 2048 triangles per mesh, "
-                L"8 meshes, 8192 mesh triangles and 128 objects. glTF supports one adjacent BIN file up to 1 MiB; compression and sparse data unsupported.",
+                L"8 meshes, 8192 mesh triangles and 128 objects. Single static identity-node meshes may use automatic LOD. One BIN buffer up to 4 MiB; compression and sparse data unsupported.",
                 L"NOVA ENGINE | Import", 0x10);
     trace("Mesh import rejected\r\n");
     return false;
   }
   lastImportTicks = stamp() - before;
+  if(gltf.reduced)MessageBoxW(wnd,L"Static model imported with automatic low-poly LOD (up to 1024 vertices / 2048 triangles). Original file unchanged. Textures, rig and animation are not imported.",L"NOVA ENGINE | Auto LOD",0x40);
   return true;
 }

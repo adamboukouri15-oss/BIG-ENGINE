@@ -62,7 +62,17 @@ int main(){
  assert(!parse(glb(edit("\"indices\":1","\"indices\":1,\"indices\":0"),bin)));
  assert(!parse(glb(j+" garbage",bin)));
  assert(!parse(glb("{\"asset\":["+std::string(40,'[')+std::string(40,']')+"]}",bin)));
- assert(parse(b));library.count=1;library.meshes[0]=m;
+ // Large static grid, oversized GLB with padding like embedded image data.
+ Bytes large;constexpr unsigned side=70,vc=side*side,ic=(side-1)*(side-1)*6;
+ for(unsigned y=0;y<side;y++)for(unsigned x=0;x<side;x++){f32(large,x/69.f);f32(large,y/69.f);f32(large,0);}
+ auto u16=[&](unsigned n){large.push_back(n&255);large.push_back(n>>8);};
+ for(unsigned y=0;y<side-1;y++)for(unsigned x=0;x<side-1;x++){unsigned a=y*side+x;for(unsigned v:{a,a+1,a+side,a+1,a+side+1,a+side})u16(v);}
+ auto bytes=large.size();large.resize(3*1024*1024);
+ std::string doc="{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":"+std::to_string(large.size())+"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":"+std::to_string(vc*12)+"},{\"buffer\":0,\"byteOffset\":"+std::to_string(vc*12)+",\"byteLength\":"+std::to_string(ic*2)+"}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":"+std::to_string(vc)+",\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5123,\"count\":"+std::to_string(ic)+",\"type\":\"SCALAR\"}],\"nodes\":[{\"mesh\":0}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]}";
+ assert(parse(glb(doc,large))&&importer.reduced&&validMesh(m)&&m.vertices<=1024&&m.triangles<=2048&&m.triangles>100);
+ large[bytes-2]=255;large[bytes-1]=255;
+ assert(!parse(glb(doc,large))&&!importer.reduced);
+ assert(parse(b)&&!importer.reduced);library.count=1;library.meshes[0]=m;
  Scene s{};demo(s);assert(instantiate(s,library,2));s.obj[s.selected].material=2;
  assert(bundle.pack(s,library)&&bundle.unpack(bundle.bytes(),restored)&&restored.count==1);
  assert(bundle.loaded.obj[s.selected].material==2&&validMesh(restored.meshes[0]));
