@@ -19,7 +19,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   button(d, {128, top, 74, 25}, L"Meshes", 52, true, contentTab == 1);
   button(d, {205, top, 72, 25}, L"Console", 53, true, contentTab == 2);
   button(d, {280, top, 72, 25}, L"Profiler", 70, true, contentTab == 3);
-  if (r.w > 636) {
+  if (r.w > 636 && contentTab < 2) {
     button(d, {r.w - 270, top, 104, 25}, L"+ Import OBJ", 66, !play);
     button(d, {r.w - 160, top, 152, 25},
            *assetSearch ? assetSearch : L"Search assets...", 54, true,

@@ -11,6 +11,25 @@ public class WorkspaceTest {
   [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr h,IntPtr prev,string cls,string text);
   [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,string s);
   [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,System.Text.StringBuilder s);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h,System.Text.StringBuilder s,int n);
+  [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h,ChildProc callback,IntPtr data);
+  delegate bool ChildProc(IntPtr hwnd,IntPtr data);
+  public static IntPtr EditBox(IntPtr popup) {
+    IntPtr found=IntPtr.Zero;
+    EnumChildWindows(popup,(h,x)=>{
+      var cls=new System.Text.StringBuilder(256);
+      GetClassName(h,cls,256);
+      if(IsWindowVisible(h)&&IsWindowEnabled(h)&&cls.ToString()=="Edit"){
+        found=h;
+        if(GetDlgCtrlID(h)==1001 || GetDlgCtrlID(h)==1152) return false;
+      }
+      return true;
+    },IntPtr.Zero);
+    return found;
+  }
   public static string Describe(IntPtr h) {
     var info=new System.Text.StringBuilder(512);
     SendMessage(h,13,(IntPtr)512,info);
@@ -50,12 +69,21 @@ function Invoke-SceneDialog([int]$id,[string]$path) {
     Start-Sleep -Milliseconds 200
   }
   if (!$field) { throw "No file field found for command $id" }
-  Start-Sleep -Milliseconds 650
+  Start-Sleep 1
+  $edit=[WorkspaceTest]::EditBox($popup)
+  if ($edit -ne [IntPtr]::Zero) { $field=$edit }
+  $button=[WorkspaceTest]::GetDlgItem($popup,1)
+  Write-Host "Dialog $([WorkspaceTest]::Describe($popup)), edit $([WorkspaceTest]::GetDlgCtrlID($field)), button $([WorkspaceTest]::Describe($button))"
   [void][WorkspaceTest]::SendMessage($field,12,[IntPtr]::Zero,$path)
-  [void][EditorTest]::PostMessageW($popup,273,[IntPtr]1,[IntPtr]::Zero)
-  for ($wait=0;$wait -lt 50;$wait++) {
+  Start-Sleep -Milliseconds 300
+  Write-Host "Path $([WorkspaceTest]::Describe($field))"
+  [void][EditorTest]::PostMessageW($button,245,[IntPtr]::Zero,[IntPtr]::Zero)
+  for ($wait=0;$wait -lt 35;$wait++) {
     Start-Sleep -Milliseconds 200
-    if ([WorkspaceTest]::GetLastActivePopup($window) -eq $window) {return}
+    if (![WorkspaceTest]::IsWindowVisible($popup) -and [WorkspaceTest]::GetLastActivePopup($window) -eq $window) {return}
+    if ($wait -eq 10 -and [WorkspaceTest]::IsWindowVisible($popup)) {
+      [void][EditorTest]::PostMessageW($popup,273,[IntPtr]1,$button)
+    }
   }
   Get-Content (Join-Path $env:TEMP 'BIG_ENGINE_V8_6_1.log') | Select-Object -Last 10
   Write-Host ([WorkspaceTest]::Describe([WorkspaceTest]::GetLastActivePopup($window)))

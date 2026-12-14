@@ -130,7 +130,7 @@ static void assetCommand(U id) {
     contentTab = category = 0;
     sceneSearch[0] = assetSearch[0] = 0;
     assetPage = 0;
-    scrollIndex = 0;
+    scrollIndex = id == 66 ? int(scene.selected) : 0;
     rootExpanded = true;
   }
   status();
