@@ -4,12 +4,13 @@ on:
     branches: ['dev/v9-jolt-editor']
     paths: ['native/**', '.github/workflows/jolt-editor.yml']
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
   editor:
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -52,3 +53,135 @@ jobs:
             if(Select-String -LiteralPath $log -SimpleMatch 'Jolt step failed' -Quiet){throw 'Jolt runtime failure'}
             if(!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0){throw 'Editor shutdown failed'}
           }finally{if(!$app.HasExited){$app.Kill()}}
+      - name: Create glTF geometry test fixtures
+        shell: pwsh
+        run: |
+          python native/gltf_fixture.py "$env:RUNNER_TEMP/nova-gltf"
+          if ($LASTEXITCODE) {throw 'glTF fixture generation failed'}
+      - name: Test native PNG and JPEG decoding
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $fixture=Join-Path $env:RUNNER_TEMP 'nova-texture'
+          New-Item -ItemType Directory -Path $fixture -Force | Out-Null
+          $bitmap=[Drawing.Bitmap]::new(8,8)
+          $graphics=[Drawing.Graphics]::FromImage($bitmap)
+          $graphics.Clear([Drawing.Color]::FromArgb(240,32,64))
+          $graphics.Dispose()
+          $bitmap.Save((Join-Path $fixture 'sample.png'),[Drawing.Imaging.ImageFormat]::Png)
+          $bitmap.Save((Join-Path $fixture 'sample.jpg'),[Drawing.Imaging.ImageFormat]::Jpeg)
+          $bitmap.Dispose()
+          $large=[Drawing.Bitmap]::new(1025,1)
+          $large.Save((Join-Path $fixture 'large.png'),[Drawing.Imaging.ImageFormat]::Png)
+          $large.Dispose()
+          [IO.File]::WriteAllBytes((Join-Path $fixture 'corrupt.png'),[byte[]](137,80,78,71,13,10,26,10,0))
+          clang++ -std=c++17 native/windows_texture.cpp -o "$env:RUNNER_TEMP/texture-test.exe"
+          if ($LASTEXITCODE) {throw 'Texture test compilation failed'}
+          Push-Location $fixture
+          try { & "$env:RUNNER_TEMP/texture-test.exe"; if ($LASTEXITCODE) {throw 'Texture test failed'} } finally {Pop-Location}
+      - name: Test scene replacement on Windows
+        shell: pwsh
+        run: |
+          clang++ -std=c++17 native/windows_io.cpp -o "$env:RUNNER_TEMP/io.exe"
+          if ($LASTEXITCODE) { throw "Compilation failed" }
+          Set-Location $env:RUNNER_TEMP
+          ./io.exe
+      - name: Run full editor regression on Jolt binary in native mode
+        shell: pwsh
+        run: |
+          $exe=(Resolve-Path jolt-build/Release/nova_jolt_editor.exe).Path
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public class EditorTest {
+            [DllImport("user32.dll")]
+            public static extern bool PostMessageW(IntPtr window, uint msg, IntPtr command, IntPtr param);
+            [DllImport("user32.dll")]
+            public static extern uint GetGuiResources(IntPtr process, uint flags);
+          }
+          '@
+          $app = Start-Process $exe -PassThru
+          try {
+            if (!$app.WaitForInputIdle(15000)) { throw "No editor loop" }
+            Start-Sleep 3
+            $app.Refresh()
+            $version=(Get-Content -LiteralPath native/version.txt -Raw).Trim()
+            if (!$app.Responding -or $app.MainWindowTitle -notmatch 'EDIT .*UI tick [1-9]' -or !$app.MainWindowTitle.Contains("V$version")) {
+              throw "No editor heartbeat"
+            }
+            $before = [EditorTest]::GetGuiResources($app.Handle, 0)
+            foreach ($mode in 'PLAY','EDIT') {
+              if (![EditorTest]::PostMessageW($app.MainWindowHandle, 273, [IntPtr]2, [IntPtr]::Zero)) {
+                throw "Command failed"
+              }
+              Start-Sleep 2
+              $app.Refresh()
+              if (!$app.Responding -or $app.MainWindowTitle -notmatch " $mode ") {
+                throw "Failed to enter $mode"
+              }
+            }
+            $after = [EditorTest]::GetGuiResources($app.Handle, 0)
+            Write-Host "GDI handles before and after Play $before / $after"
+            if (!$before -or !$after -or $after -gt ($before + 5)) {
+              throw "Unexpected GDI resource count"
+            }
+            if (![EditorTest]::PostMessageW($app.MainWindowHandle, 273, [IntPtr]18, [IntPtr]::Zero)) {
+              throw "Update Center command failed"
+            }
+            $center=$null
+            for ($i=0; $i -lt 30 -and !$center; $i++) {
+              Start-Sleep 1
+              $center=Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'NOVA ENGINE | Update Center'
+            }
+            if (!$center -or !$center.Responding) { throw 'Update Center unavailable' }
+            for ($i=0; $i -lt 25 -and !$center.HasExited; $i++) {
+              [void]$center.CloseMainWindow()
+              Start-Sleep 1
+            }
+            if (!$center.HasExited) { throw 'Update Center did not close' }
+            ./native/check-editor.ps1 -App $app
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
+              throw "Shutdown failed"
+            }
+          } finally {
+            if (!$app.HasExited) { $app.Kill() }
+          }
+
+      - name: Package exact tested Jolt editor
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $version=(Get-Content native/version.txt -Raw).Trim()
+          $name='NOVA_ENGINE_V'+$version.Replace('.','_')+'_Jolt_Editor.exe'
+          New-Item -ItemType Directory -Path jolt-candidate | Out-Null
+          Copy-Item jolt-build/Release/nova_jolt_editor.exe "jolt-candidate/$name"
+          python security/verify_jolt.py "jolt-candidate/$name"
+          if($LASTEXITCODE){throw 'Jolt PE verification failed'}
+          $hash=(Get-FileHash "jolt-candidate/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content jolt-candidate/JOLT-SHA256.txt -Encoding ascii
+          Copy-Item jolt-build/_deps/jolt-src/LICENSE jolt-candidate/JOLT-LICENSE.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: JOLT-EDITOR-${{ github.sha }}
+          path: jolt-candidate/
+          retention-days: 30
+          if-no-files-found: error
+  jolt-antivirus:
+    needs: editor
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: JOLT-EDITOR-${{ github.sha }}
+          path: jolt-candidate
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $exe=(Get-Item jolt-candidate/*.exe).FullName
+          $expected=(Get-Content jolt-candidate/JOLT-SHA256.txt -Raw).Trim().Split(' ')[0]
+          if((Get-FileHash -LiteralPath $exe).Hash -ne $expected){throw 'Different binary'}
+          ./security/scan.ps1 -Files @($exe)

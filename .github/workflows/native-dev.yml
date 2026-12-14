@@ -206,9 +206,15 @@ jobs:
           retention-days: 5
           if-no-files-found: warn
 
+  jolt-release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev/release-channel'
+    uses: ./.github/workflows/jolt-editor.yml
+    permissions:
+      contents: read
+
   publish-dev:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev/release-channel'
-    needs: [check, windows, antivirus]
+    needs: [check, windows, antivirus, jolt-release]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -217,6 +223,10 @@ jobs:
         with:
           name: NOVA-ENGINE-V${{ needs.check.outputs.version }}-DEV-${{ github.sha }}
           path: candidate
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: JOLT-EDITOR-${{ github.sha }}
+          path: jolt-candidate
       - name: Publish tested unsigned DEV ZIP (not stable)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -228,6 +238,11 @@ jobs:
           test "$(sha256sum candidate/*.exe | cut -d' ' -f1)" = "$EXPECTED"
           tag="dev-v$VERSION-$GITHUB_SHA"
           package="NOVA-ENGINE-V$VERSION-DEV-$GITHUB_SHA.zip"
-          (cd candidate && zip -j "../$package" ./*.exe SHA256SUMS.txt SOURCE.txt)
-          gh release create "$tag" "$package" --target "$GITHUB_SHA" --draft --prerelease --title "NOVA ENGINE V$VERSION DEV" --notes "Unsigned development package. Native build, Windows and antivirus checks passed. Not an official stable release. Keep security protections enabled; no automatic installation."
+          (cd jolt-candidate && sha256sum -c JOLT-SHA256.txt)
+          cp jolt-candidate/* candidate/
+          cat candidate/JOLT-SHA256.txt >> candidate/SHA256SUMS.txt
+          rm candidate/JOLT-SHA256.txt
+          printf '%s\n' 'Open the Jolt_Editor executable for optional Jolt Physics (Physics > Use Jolt).' 'Native_Editor is the lightweight fallback. Both are unsigned DEV builds.' > candidate/START-HERE.txt
+          (cd candidate && sha256sum -c SHA256SUMS.txt && zip -j "../$package" ./*.exe SHA256SUMS.txt SOURCE.txt START-HERE.txt JOLT-LICENSE.txt)
+          gh release create "$tag" "$package" --target "$GITHUB_SHA" --draft --prerelease --title "NOVA ENGINE V$VERSION DEV" --notes "Unsigned development package. Native and Jolt editor builds, Windows regression tests and antivirus checks passed. Includes Jolt editor and lightweight native fallback. Not an official stable release. Keep security protections enabled; no automatic installation."
           gh release edit "$tag" --draft=false --prerelease --latest=false
