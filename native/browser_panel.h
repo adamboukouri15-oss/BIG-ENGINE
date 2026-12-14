@@ -13,15 +13,15 @@ static void metric(H d, int x, int y, int width, P title, float v, P units,
   label(d, {x, y, width, 23}, line, color);
 }
 static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
-  int top = r.y + 5, end = r.y + r.h - 22;
+  int top = r.y + 7, end = r.y + r.h - 24;
   rectFill(d, r, panel);
-  button(d, {7, top, 118, 25}, L"Content Browser", 51, true, contentTab == 0);
-  button(d, {128, top, 74, 25}, L"Meshes", 52, true, contentTab == 1);
-  button(d, {205, top, 72, 25}, L"Console", 53, true, contentTab == 2);
-  button(d, {280, top, 72, 25}, L"Profiler", 70, true, contentTab == 3);
-  if(r.w>=450)button(d,{355,top,92,25},L"Animation",90,!game.active,contentTab==4);
-  if(r.w>=550)button(d,{450,top,92,25},L"Skeleton",156,!game.active,contentTab==5);
-  if (r.w > 636 && contentTab < 2) {
+  rectFill(d,{0,r.y,r.w,1},novaTheme::border);
+  const P names[]={L"Content",L"Meshes",L"Console",L"Profiler",L"Animation",L"Skeleton"};
+  const U ids[]={51,52,53,70,90,156};
+  int x=8;int tabWidth=clampInt((r.w-40)/6,44,78);
+  for(int i=0;i<6;i++){int bw=tabWidth+(i==4&&r.w>=620?12:0);if(x+bw>r.w-4)break;
+   button(d,{x,top,bw,28},names[i],ids[i],i<4||!game.active,contentTab==U(i));x+=bw+4;}
+  if (r.w > 800 && contentTab < 2 && x+8<r.w-270) {
     button(d, {r.w - 270, top, 104, 25}, L"+ Import mesh", 66, !play);
     button(d, {r.w - 160, top, 152, 25},
            *assetSearch ? assetSearch : L"Search assets...", 54, true,
@@ -148,11 +148,13 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
           L"Session log   /   %TEMP%\\" NOVA_LOG_W, muted);
     return;
   }
-  int left = r.w > 650 ? 154 : 105;
-  rectFill(d, {0, top, left, end - top}, bg);
+  int left = r.w > 650 ? 138 : 100;
+  rectFill(d,{0,top,left,end-top},bg);
+  if(end-top>=100){label(d,{10,top,left-20,18},L"LIBRARY",muted);}
   P categories[] = {L"All assets", L"Models", L"Materials"};
+  int categoryY=top+(end-top>=100?22:0);
   for (int i = 0; i < (contentTab == 1 ? 1 : 3); i++)
-    button(d, {7, top + i * 26, left - 13, 24},
+    button(d, {7, categoryY + i * 26, left - 13, 24},
            contentTab == 1 ? L"Imported" : categories[i], 55 + i, true,
            category == U(i));
   int tileW=r.w>=1000?150:100,tileH=end-top>=125?116:91;
@@ -182,8 +184,8 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   int pages = total ? (total - 1) / pageSize : 0;
   assetPage = clampInt(assetPage, 0, pages);
   if (pages) {
-    button(d, {9, top + 79, 32, 22}, L"<", 71, assetPage > 0);
-    button(d, {45, top + 79, 32, 22}, L">", 72, assetPage < pages);
+    button(d, {9, categoryY + 79, 32, 22}, L"<", 71, assetPage > 0);
+    button(d, {45, categoryY + 79, 32, 22}, L">", 72, assetPage < pages);
   }
   if (!total)
     label(d, {left + 17, top, r.w - left - 24, 25},

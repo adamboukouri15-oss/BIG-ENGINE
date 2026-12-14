@@ -292,6 +292,7 @@ static bool showShadows = true, showGrid = true;
 #include "district.h"
 #include "graphics_probe.h"
 static Library assets;
+static bool focusWorkspace=false;
 #include "import_obj.h"
 #include "win_static_preview.h"
 #include "win_rig_import.h"
@@ -477,6 +478,7 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id==172){if(!game.active){focusWorkspace=!focusWorkspace;trace(focusWorkspace?"Studio focus enabled\r\n":"Studio focus disabled\r\n");InvalidateRect(wnd,nullptr,0);}return;}
   if(id==167||id==168){
     if(play||game.active)return;
     if(id==167){if(openStaticPreview())lastAction=L"Full detail preview (not saved / flat material)";}
@@ -883,19 +885,19 @@ static L proc(H h, U m, W w, L l) {
     editing = -1;
     int x = (short)(l & 65535), y = (short)(l >> 16);
     SetFocus(h);
-    if (x >= uiLayout.left.w - 3 && x <= uiLayout.left.w + 3 &&
+    if (!focusWorkspace && x >= uiLayout.left.w - 3 && x <= uiLayout.left.w + 3 &&
         y > uiLayout.top.h && y < uiLayout.bottom.y) {
       resizeDock = 1;
       SetCapture(h);
       return 0;
     }
-    if (x >= uiLayout.right.x - 3 && x <= uiLayout.right.x + 3 &&
+    if (!focusWorkspace && x >= uiLayout.right.x - 3 && x <= uiLayout.right.x + 3 &&
         y > uiLayout.top.h && y < uiLayout.right.y+uiLayout.right.h) {
       resizeDock = 2;
       SetCapture(h);
       return 0;
     }
-    if (y >= uiLayout.bottom.y - 3 && y <= uiLayout.bottom.y + 3 &&
+    if (!focusWorkspace && y >= uiLayout.bottom.y - 3 && y <= uiLayout.bottom.y + 3 &&
         x < uiLayout.bottom.w) {
       resizeDock = 3;
       SetCapture(h);
@@ -1110,6 +1112,7 @@ static L proc(H h, U m, W w, L l) {
       }
       return 0;
     }
+    if(w==0x7A){cmd(172);return 0;}
     if (w == 0x70) {
       cmd(1);
       return 0;
@@ -1346,6 +1349,7 @@ extern "C" void entry() {
   AppendMenuW(graphics,0x10,(W)objectMaterials,L"Assign selected object material");
   AppendMenuW(graphics,0,86,L"Import PNG/JPEG texture preview...");
   AppendMenuW(graphics,0,87,L"Restore built-in checker texture");
+  AppendMenuW(graphics,0,172,L"Focus viewport\tF11");
   AppendMenuW(menu, 0x10, (W)graphics, L"Graphics");
   H phys = CreatePopupMenu();
 #ifdef NOVA_JOLT_EDITOR

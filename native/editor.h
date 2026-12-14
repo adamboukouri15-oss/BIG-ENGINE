@@ -5,7 +5,7 @@ struct Hit {
   U id;
   bool enabled;
 };
-static int dockLeft = 240, dockRight = 266, dockBottom = 228, resizeDock = 0,
+static int dockLeft = 216, dockRight = 270, dockBottom = 208, resizeDock = 0,
            searchFocus = 0, assetDrag = -1;
 static unsigned contentTab = 0, category = 0, inspectorTab = 0;
 static wchar_t sceneSearch[48] = {}, assetSearch[48] = {};
@@ -102,7 +102,7 @@ struct Gizmo {
 };
 static Gizmo gizmo() {
   Gizmo g = {};
-  if (!scene.count || play || !gizmoMode)
+  if (!scene.count || play || !gizmoMode || staticModelVisible)
     return g;
   auto v = uiLayout.view;
   Camera c = makeCamera(v.w, v.h, yaw, pitch, zoom, panx, panz);
@@ -165,6 +165,7 @@ static void paintImportedRig(H d){
  label(d,{v.x+10,v.y+66,v.w-20,20},importedSkin.vertices?L"IMPORTED glTF / weighted mesh":L"IMPORTED glTF RIG / bone preview only",0x8ceac8);
 }
 static void paintRig(H d){
+ if(staticModelVisible&&!play)return;
  if(importedVisible){paintImportedRig(d);return;}
  if(!rigVisible||game.active)return;
  RigJoint joints[Skeleton::maxBones];
@@ -212,7 +213,7 @@ static bool startGizmo(int x, int y) {
 static void paintEditor(H target, int w, int h) {
   if (!ready || w <= 0 || h <= 0)
     return;
-  uiLayout = layoutFor(w, h, dockLeft, dockRight, dockBottom);
+  uiLayout = layoutFor(w, h, dockLeft, dockRight, dockBottom,focusWorkspace);
   Layout a = uiLayout;
   hitCount = 0;
   H mem = CreateCompatibleDC(target),
@@ -228,10 +229,16 @@ static void paintEditor(H target, int w, int h) {
   rectFill(d, {0, a.top.h - 1, w, 1}, edge);
   Toolbar bar=toolbarFor(w,h);
   if(bar.stacked){
-    label(d,{18,0,150,35},L"NOVA ENGINE",accent);
-    label(d,{170,0,135,35},L"V" NOVA_VERSION_W L" / DEV",muted);
-    label(d,{w-280,0,266,35},play?L"Simulation / Play":L"Scene editor / .bign",muted,2);
-    rectFill(d,{0,36,w,1},edge);
+    roundedFill(d,{12,9,4,20},accent,2);
+    label(d,{24,0,124,35},L"NOVA ENGINE",text);
+    label(d,{150,0,156,35},L"STUDIO / V" NOVA_VERSION_W L" DEV",muted);
+    auto modes=workspaceTabsFor(w,h);
+    button(d,modes.tab[0],L"Scene",169,!game.active,!focusWorkspace&&contentTab<3);
+    button(d,modes.tab[1],L"Animation",170,!game.active,!focusWorkspace&&(contentTab==4||contentTab==5));
+    button(d,modes.tab[2],L"Profiler",171,!game.active,!focusWorkspace&&contentTab==3);
+    button(d,modes.tab[3],L"Focus",172,!game.active,focusWorkspace);
+    if(w>=1100)label(d,{w-185,0,170,35},play?L"Simulation / Play":L"Native / Windows x64",muted,2);
+    rectFill(d,{0,37,w,1},edge);
   }else if(w>=850)label(d,{12,0,126,40},L"NOVA ENGINE",accent);
   const P fileNames[]={L"New",L"Open",L"Save",L"Undo",L"Redo"};
   const U fileIds[]={11,5,4,19,20};
@@ -240,21 +247,23 @@ static void paintEditor(H target, int w, int h) {
   button(d,bar.play[1],paused?L"Resume":L"Pause",44,play,paused);
   button(d,bar.play[2],L"Stop",13,play);
   button(d,bar.district,L"District",67,!play);
-  button(d,bar.quest,L"Crystal Quest",65,!play);
+  button(d,bar.quest,L"Quest",65,!play);
   button(d,bar.update,L"Update Center",18,!play);
+  wchar_t n[16];
+  if(!focusWorkspace){
   rectFill(d, a.left, panel);
   rectFill(d, a.right, panel);
   rectFill(d, {a.left.w - 2, a.left.y, 2, a.left.h}, edge);
   rectFill(d, {a.right.x, a.right.y, 2, a.right.h}, edge);
-  label(d, {8, a.left.y + 2, a.left.w - 16, 24},
-        L"SCENE  /  HIERARCHY", text);
+  label(d, {12, a.left.y + 4, a.left.w - 90, 24},L"OUTLINER",muted);
+  wchar_t countLabel[32];uintText(countLabel,scene.count);strAppend(countLabel,L" objects");
+  label(d,{a.left.w-85,a.left.y+4,74,24},countLabel,muted,2);
   button(d, {6, a.left.y + 29, a.left.w - 12, 24},
          *sceneSearch ? sceneSearch : L"Search objects...", 45, true,
          searchFocus == 1);
   button(d, {6, a.left.y + 58, a.left.w - 12, 23},
          rootExpanded ? L"- World_Scene" : L"+ World_Scene", 46, true,
          rootExpanded);
-  wchar_t n[16];
   int filtered[128], total = 0;
   for (U i = 0; i < scene.count; i++) {
     wchar_t name[64];
@@ -265,7 +274,7 @@ static void paintEditor(H target, int w, int h) {
     if (matchesText(name, sceneSearch))
       filtered[total++] = i;
   }
-  int rows = (a.left.h - 125) / 23;
+  int rows = (a.left.h - 125) / 28;
   if (rows < 0)
     rows = 0;
   int maxScroll = total > rows ? total - rows : 0;
@@ -273,27 +282,27 @@ static void paintEditor(H target, int w, int h) {
   if (rootExpanded)
     for (int j = 0; j < rows && j + scrollIndex < total; j++) {
       int i = filtered[j + scrollIndex];
-      Region row = {6, a.left.y + 83 + j * 23, a.left.w - 12, 22};
+      Region row = {6, a.left.y + 83 + j * 28, a.left.w - 12, 26};
       roundedFill(d,row,i==(int)scene.selected?novaTheme::selected:panel,4);
       wchar_t name[64];
       meshName(name, scene.obj[i].kind);
       strAppend(name, L"  ");
       uintText(n, i + 1);
       strAppend(name, n);
-      rectFill(d, {row.x + 12, row.y + 7, 9, 9},
-               scene.obj[i].kind ? rgb(.91f, .64f, .30f) : accent);
+      roundedFill(d,{row.x+11,row.y+9,8,8},i==(int)scene.selected?accent:novaTheme::color(0x70839A),2);
       label(d,{row.x+27,row.y,row.w-30,row.h},name,i==(int)scene.selected?accent:text);
       if (hitCount < 256)
         hits[hitCount++] = {row, 1000 + (U)i, !play};
     }
   if (a.left.h > 110) {
     int yy = a.left.y + a.left.h - 29;
-    button(d, {6, yy, 36, 23}, L"+", 6, !play);
-    button(d, {45, yy, 44, 23}, L"Del", 8, !play && scene.count);
-    if (a.left.w > 135)
-      button(d, {92, yy, a.left.w - 98, 23}, L"Copy", 21,
+    button(d, {6, yy, 51, 23}, L"+ Add", 6, !play);
+    button(d, {61, yy, 55, 23}, L"Delete", 8, !play && scene.count);
+    if (a.left.w > 155)
+      button(d, {120, yy, a.left.w - 126, 23}, L"Copy", 21,
              !play && scene.count &&
                  fits(scene, assets, scene.obj[scene.selected].kind));
+  }
   }
   // Draw the renderer only within viewport; clipping protects side panels.
   int dcState = SaveDC(d);
@@ -313,10 +322,10 @@ static void paintEditor(H target, int w, int h) {
     paintRig(d);
     RestoreDC(d, gizState);
   }
-  rectFill(d, {a.view.x + 8, a.view.y + 8, 128, 23}, bg);
+  roundedFill(d,{a.view.x+8,a.view.y+8,128,26},novaTheme::field,5);
   label(d, {a.view.x + 13, a.view.y + 8, 118, 23},
         play ? (paused ? L"PAUSED" : L"SIMULATION / PLAY")
-             : L"Perspective   /   3D",
+             : staticModelVisible?L"Full-detail preview":L"Perspective / 3D",
         text);
   if (!game.active && a.view.w >= 250 && a.view.h > 100) {
     int gx=a.view.x+(a.view.w>=560?150:8),gy=a.view.y+(a.view.w>=560?8:35);
@@ -352,11 +361,12 @@ static void paintEditor(H target, int w, int h) {
             L"YOU WIN! All crystals collected. Esc to return.", text, 1);
     }
   }
+  if(!focusWorkspace){
   int rightHits=hitCount;
   int rightClip=SaveDC(d);
   if(rightClip)IntersectClipRect(d,a.right.x,a.right.y,a.right.x+a.right.w,a.right.y+a.right.h);
   int rx = a.right.x + 9, rw = a.right.w - 18, y = a.right.y + 3;
-  label(d, {rx, y, rw, 24}, L"INSPECTOR", text);
+  label(d, {rx, y, rw, 24}, L"INSPECTOR", muted);
   y += 30;
   if (scene.count) {
     Object &o = scene.obj[scene.selected];
@@ -365,10 +375,10 @@ static void paintEditor(H target, int w, int h) {
     strAppend(name, L"  ");
     uintText(n, scene.selected + 1);
     strAppend(name, n);
-    label(d,{rx,y,rw,23},name,text);
-    y+=23;
-    label(d,{rx,y,rw,18},o.dynamic?L"Mesh object / Rigid body":L"Mesh object / Static",muted);
-    y+=24;
+    roundedFill(d,{rx,y,rw,52},novaTheme::field,5);
+    label(d,{rx+10,y+3,rw-20,23},name,text);
+    label(d,{rx+10,y+25,rw-20,20},o.dynamic?L"Mesh object / Rigid body":L"Mesh object / Static",muted);
+    y+=61;
     int tw = (rw - 4) / 3;
     button(d, {rx, y, tw, 23}, L"Transform", 48, true, inspectorTab == 0);
     button(d, {rx + tw + 2, y, tw, 23}, L"Material", 49, true,
@@ -380,12 +390,12 @@ static void paintEditor(H target, int w, int h) {
       const wchar_t *labels[] = {L"X", L"Y", L"Z", L"Yaw", L"X", L"Y", L"Z"};
       float vals[] = {o.x, o.y, o.z, o.angle, o.sx, o.sy, o.sz};
       int rh = 25;
-      if(bar.stacked&&rw>=200){
+      if(rw>=200){
         const int first[]={0,3,4}, count[]={3,1,3};
         const P group[]={L"POSITION",L"ROTATION / YAW",L"SCALE"};
         for(int g=0;g<3;g++){
-          if(y+57>a.right.y+a.right.h-6)break;
-          label(d,{rx,y,rw,20},group[g],accent);y+=22;
+          if(y+60>a.right.y+a.right.h-6)break;
+          label(d,{rx,y,rw,20},group[g],muted);rectFill(d,{rx,y+20,rw,1},edge);y+=26;
           int cell=(rw-8)/3;
           for(int k=0;k<count[g];k++){
             int i=first[g]+k,x=rx+k*(cell+4);
@@ -397,11 +407,12 @@ static void paintEditor(H target, int w, int h) {
             strCopy(field,labels[i]);strAppend(field,L" ");strAppend(field,value);
             button(d,{x,y,width,26},field,200+i,!play,editing==i);
           }
-          y+=34;
+          y+=39;
         }
-        if(y+52<a.right.y+a.right.h){
+        if(y+99<a.right.y+a.right.h){
           rectFill(d,{rx,y,rw,1},edge);y+=8;
-          label(d,{rx,y,rw,20},L"MATERIAL / PREVIEW",accent);y+=23;
+          label(d,{rx,y,rw,20},L"MATERIAL / PREVIEW",muted);y+=23;
+          roundedFill(d,{rx,y,rw,36},rgb(o.r,o.g,o.b),4);y+=43;
           button(d,{rx,y,rw,26},L"Open material settings",49,true);y+=30;
         }
       }else for (U i = 0; i < 7; i++) {
@@ -536,15 +547,18 @@ static void paintEditor(H target, int w, int h) {
   }
   hitCount=kept;
   browser(d, a.bottom, bg, panel, text, accent, muted);
-  rectFill(d, {0, h - 22, w, 22}, bg);
+  }
+  rectFill(d, {0, h - 24, w, 24}, bg);
+  rectFill(d,{0,h-24,w,1},edge);
+  roundedFill(d,{12,h-15,7,7},dirty?accent:novaTheme::green,3);
   wchar_t info[128] = L"Objects: ";
   uintText(n, scene.count);
   strAppend(info, n);
   strAppend(info,
             play ? (paused ? L" | Paused" : L" | Physics 60 Hz") : L" | Edit");
   strAppend(info, dirty ? L" | Unsaved" : L" | Ready");
-  label(d, {9, h - 22, w - 160, 22}, info, muted);
-  label(d, {w - 148, h - 22, 140, 22},
+  label(d, {26, h - 24, w - 190, 24}, info, muted);
+  label(d, {w - 148, h - 24, 140, 24},
         rendererName(), accent);
   if (font)
     SelectObject(d, font);
@@ -558,6 +572,8 @@ static void paintEditor(H target, int w, int h) {
     DeleteDC(mem);
 }
 static void uiAction(U id) {
+  if(id>=169&&id<=172){if(game.active)return;searchFocus=0;editing=-1;
+   if(id==172)cmd(id);else{focusWorkspace=false;contentTab=id==169?0:id==170?4:3;trace("Studio workspace switched\r\n");InvalidateRect(wnd,nullptr,0);}return;}
   if (id >= 200 && id < 207 && !play && scene.count) {
     editing = int(id - 200);
     entryText[0] = 0;

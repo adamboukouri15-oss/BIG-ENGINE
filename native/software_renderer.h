@@ -191,7 +191,7 @@ static void draw(H target, int w, int h) {
   for (int i = 0; i < 64; i++) {
     float t = i / 63.f;
     SetDCBrushColor(hdc,
-                    rgb(.095f + t * .17f, .12f + t * .17f, .24f + t * .16f));
+                    rgb(.105f+t*.075f,.145f+t*.095f,.20f+t*.10f));
     rect.top = i * h / 64;
     rect.bottom = (i + 1) * h / 64;
     FillRect(hdc, &rect, GetStockObject(18));
@@ -201,9 +201,9 @@ static void draw(H target, int w, int h) {
   if (showGrid && (!play || game.active))
     for (int i = -20; i <= 20; i++) {
       line(hdc, c, {float(i), 0, -20}, {float(i), 0, 20},
-           i ? rgb(.24f, .30f, .35f) : rgb(.66f, .26f, .25f));
+           i ? rgb(.19f, .25f, .30f) : rgb(.66f, .26f, .25f));
       line(hdc, c, {-20, 0, float(i)}, {20, 0, float(i)},
-           i ? rgb(.24f, .30f, .35f) : rgb(.25f, .39f, .70f));
+           i ? rgb(.19f, .25f, .30f) : rgb(.25f, .39f, .70f));
     }
   bool modelOnly=staticModelVisible&&!play&&!game.active;
   if (showShadows&&!modelOnly)

@@ -127,7 +127,7 @@ Save-EditorCapture 'district'
 $r=New-Object 'int[]' 4
 [void][WorkspaceTest]::GetClientRect($window,$r)
 if($r[2] -lt 1000 -or $r[3] -lt 680){throw 'Expected wide layout'}
-$center=[Math]::Max(372,[int][Math]::Floor($r[2]/2)-117)
+$center=[Math]::Max(350,[int][Math]::Floor($r[2]/2)-117)
 function Click-Editor([int]$x,[int]$y){
   $xy=[IntPtr](($y -shl 16) -bor ($x -band 65535))
   if(![EditorTest]::PostMessageW($window,513,[IntPtr]1,$xy)){throw 'Editor click failed'}
@@ -140,6 +140,18 @@ if($App.MainWindowTitle -notmatch ' PLAY '){throw 'Toolbar Play hit region faile
 Click-Editor ($center+82+6+74+6+33) 60
 $App.Refresh()
 if($App.MainWindowTitle -notmatch ' EDIT '){throw 'Toolbar Stop hit region failed'}
+# Verify the new workspace tabs using actual click targets.
+$modeX=[Math]::Max(310,[int][Math]::Floor($r[2]/2)-185)
+Click-Editor ($modeX+42) 18
+Click-Editor ($modeX+89+46) 18
+Click-Editor ($modeX+186+40) 18
+Click-Editor ($modeX+271+36) 18
+Save-EditorCapture 'ui-focus'
+Click-Editor ($modeX+271+36) 18
+Click-Editor ($modeX+42) 18
+foreach($marker in 'Studio workspace switched','Studio focus enabled','Studio focus disabled'){
+ if(!(Select-String -LiteralPath (Join-Path $env:TEMP $logName) -SimpleMatch $marker -Quiet)){throw "Missing workspace trace: $marker"}
+}
 [void][WorkspaceTest]::MoveWindow($window,0,0,850,620,$true)
 Start-Sleep -Milliseconds 500
 Save-EditorCapture 'ui-compact'
