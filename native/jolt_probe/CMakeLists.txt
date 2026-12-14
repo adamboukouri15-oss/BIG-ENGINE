@@ -29,7 +29,7 @@ if(NOVA_BUILD_EDITOR)
   add_custom_command(OUTPUT "${NOVA_OBJ}"
     COMMAND "${Python3_EXECUTABLE}" "${NOVA_NATIVE}/build.py" --headers-only
     COMMAND "${NOVA_CLANG}" --target=x86_64-pc-windows-msvc -std=c++17 -O2 -ffreestanding -fno-builtin -fno-exceptions -fno-rtti -DNOVA_JOLT_EDITOR -I "${NOVA_NATIVE}/build" -c "${NOVA_NATIVE}/main.cpp" -o "${NOVA_OBJ}"
-    DEPENDS "${NOVA_NATIVE}/main.cpp" ${NOVA_HEADERS} "${NOVA_NATIVE}/build.py" "${NOVA_NATIVE}/version.txt" "${NOVA_NATIVE}/update.ps1" "${NOVA_NATIVE}/samples/Depot.obj"
+    DEPENDS "${NOVA_NATIVE}/main.cpp" ${NOVA_HEADERS} "${NOVA_NATIVE}/build.py" "${NOVA_NATIVE}/version.txt" "${NOVA_NATIVE}/samples/Depot.obj"
     VERBATIM)
   set_source_files_properties("${NOVA_OBJ}" PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
   add_executable(nova_jolt_editor WIN32 editor_entry.cpp editor_backend.cpp "${NOVA_OBJ}")

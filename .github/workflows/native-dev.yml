@@ -29,7 +29,6 @@ jobs:
             g++ -std=c++17 -O2 "$test" -o /tmp/check
             /tmp/check
           done
-          pwsh -NoProfile -NonInteractive -File update.ps1 -SelfTest
           clang++ --version
           lld-link --version
           python3 build.py
@@ -75,11 +74,18 @@ jobs:
   windows:
     needs: check
     runs-on: windows-2022
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
+      - name: Exercise native HTTPS download, CNG digest and zone handling
+        shell: pwsh
+        run: |
+          clang++ -std=c++17 native/windows_update.cpp -o "$env:RUNNER_TEMP/nova-update-test.exe"
+          if ($LASTEXITCODE) {throw 'Native transport compilation failed'}
+          & "$env:RUNNER_TEMP/nova-update-test.exe"
+          if ($LASTEXITCODE) {throw 'Native update transport failed'}
       - name: Test Windows download zone marker
         shell: powershell
         run: |
@@ -139,6 +145,8 @@ jobs:
             public static extern bool PostMessageW(IntPtr window, uint msg, IntPtr command, IntPtr param);
             [DllImport("user32.dll")]
             public static extern uint GetGuiResources(IntPtr process, uint flags);
+            [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr h);
+            [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)] public static extern int GetWindowTextW(IntPtr h,System.Text.StringBuilder text,int cap);
           }
           '@
           $app = Start-Process (Get-Item *.exe).FullName -PassThru
@@ -169,17 +177,22 @@ jobs:
             if (![EditorTest]::PostMessageW($app.MainWindowHandle, 273, [IntPtr]18, [IntPtr]::Zero)) {
               throw "Update Center command failed"
             }
-            $center=$null
-            for ($i=0; $i -lt 30 -and !$center; $i++) {
-              Start-Sleep 1
-              $center=Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'NOVA ENGINE | Update Center'
+            $center=[IntPtr]::Zero
+            for ($i=0; $i -lt 45 -and $center -eq [IntPtr]::Zero; $i++) {
+              Start-Sleep -Seconds 1
+              $popup=[EditorTest]::GetLastActivePopup($app.MainWindowHandle)
+              $title=[System.Text.StringBuilder]::new(256)
+              [void][EditorTest]::GetWindowTextW($popup,$title,256)
+              if($title.ToString() -eq 'NOVA ENGINE | Update Center'){$center=$popup}
             }
-            if (!$center -or !$center.Responding) { throw 'Update Center unavailable' }
-            for ($i=0; $i -lt 25 -and !$center.HasExited; $i++) {
-              [void]$center.CloseMainWindow()
-              Start-Sleep 1
-            }
-            if (!$center.HasExited) { throw 'Update Center did not close' }
+            if($center -eq [IntPtr]::Zero){throw 'Native Update Center unavailable'}
+            [void][EditorTest]::PostMessageW($center,273,[IntPtr]7,[IntPtr]::Zero)
+            [void][EditorTest]::PostMessageW($center,273,[IntPtr]1,[IntPtr]::Zero)
+            for($i=0;$i -lt 15 -and [EditorTest]::GetLastActivePopup($app.MainWindowHandle) -ne $app.MainWindowHandle;$i++){Start-Sleep -Milliseconds 500}
+            if([EditorTest]::GetLastActivePopup($app.MainWindowHandle) -ne $app.MainWindowHandle){throw 'Native Update Center did not close'}
+            $version=(Get-Content native/version.txt -Raw).Trim()
+            $updateLog=Join-Path $env:TEMP ('NOVA_ENGINE_V'+$version.Replace('.','_')+'.log')
+            if(!(Select-String -LiteralPath $updateLog -SimpleMatch 'Native update feed verified format' -Quiet)){throw 'Native feed check failed'}
             ./native/check-editor.ps1 -App $app
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
               throw "Shutdown failed"
@@ -219,6 +232,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: NOVA-ENGINE-V${{ needs.check.outputs.version }}-DEV-${{ github.sha }}
@@ -246,3 +262,4 @@ jobs:
           (cd candidate && sha256sum -c SHA256SUMS.txt && zip -j "../$package" ./*.exe SHA256SUMS.txt SOURCE.txt START-HERE.txt JOLT-LICENSE.txt)
           gh release create "$tag" "$package" --target "$GITHUB_SHA" --draft --prerelease --title "NOVA ENGINE V$VERSION DEV" --notes "Unsigned development package. Native and Jolt editor builds, Windows regression tests and antivirus checks passed. Includes Jolt editor and lightweight native fallback. Not an official stable release. Keep security protections enabled; no automatic installation."
           gh release edit "$tag" --draft=false --prerelease --latest=false
+          python3 security/publish_dev_feed.py "$package" "$VERSION" "$GITHUB_SHA"

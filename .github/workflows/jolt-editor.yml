@@ -101,6 +101,8 @@ jobs:
             public static extern bool PostMessageW(IntPtr window, uint msg, IntPtr command, IntPtr param);
             [DllImport("user32.dll")]
             public static extern uint GetGuiResources(IntPtr process, uint flags);
+            [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr h);
+            [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)] public static extern int GetWindowTextW(IntPtr h,System.Text.StringBuilder text,int cap);
           }
           '@
           $app = Start-Process $exe -PassThru
@@ -131,17 +133,22 @@ jobs:
             if (![EditorTest]::PostMessageW($app.MainWindowHandle, 273, [IntPtr]18, [IntPtr]::Zero)) {
               throw "Update Center command failed"
             }
-            $center=$null
-            for ($i=0; $i -lt 30 -and !$center; $i++) {
-              Start-Sleep 1
-              $center=Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'NOVA ENGINE | Update Center'
+            $center=[IntPtr]::Zero
+            for ($i=0; $i -lt 45 -and $center -eq [IntPtr]::Zero; $i++) {
+              Start-Sleep -Seconds 1
+              $popup=[EditorTest]::GetLastActivePopup($app.MainWindowHandle)
+              $title=[System.Text.StringBuilder]::new(256)
+              [void][EditorTest]::GetWindowTextW($popup,$title,256)
+              if($title.ToString() -eq 'NOVA ENGINE | Update Center'){$center=$popup}
             }
-            if (!$center -or !$center.Responding) { throw 'Update Center unavailable' }
-            for ($i=0; $i -lt 25 -and !$center.HasExited; $i++) {
-              [void]$center.CloseMainWindow()
-              Start-Sleep 1
-            }
-            if (!$center.HasExited) { throw 'Update Center did not close' }
+            if($center -eq [IntPtr]::Zero){throw 'Native Update Center unavailable'}
+            [void][EditorTest]::PostMessageW($center,273,[IntPtr]7,[IntPtr]::Zero)
+            [void][EditorTest]::PostMessageW($center,273,[IntPtr]1,[IntPtr]::Zero)
+            for($i=0;$i -lt 15 -and [EditorTest]::GetLastActivePopup($app.MainWindowHandle) -ne $app.MainWindowHandle;$i++){Start-Sleep -Milliseconds 500}
+            if([EditorTest]::GetLastActivePopup($app.MainWindowHandle) -ne $app.MainWindowHandle){throw 'Native Update Center did not close'}
+            $version=(Get-Content native/version.txt -Raw).Trim()
+            $updateLog=Join-Path $env:TEMP ('NOVA_ENGINE_V'+$version.Replace('.','_')+'.log')
+            if(!(Select-String -LiteralPath $updateLog -SimpleMatch 'Native update feed verified format' -Quiet)){throw 'Native feed check failed'}
             ./native/check-editor.ps1 -App $app
             if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
               throw "Shutdown failed"

@@ -220,27 +220,7 @@ DLL int DrawTextW(H, P, int, Rect *, U);
 DLL H SetCapture(H);
 DLL B ReleaseCapture();
 DLL H SetFocus(H);
-struct Startup {
-  D cb;
-  wchar_t *reserved;
-  wchar_t *desktop;
-  wchar_t *title;
-  D x, y, xSize, ySize, xCount, yCount, fill, flags;
-  unsigned short show, reserved2;
-  unsigned char *reserved3;
-  H in, out, err;
-};
-struct ProcessInfo {
-  H process, thread;
-  D pid, tid;
-};
-DLL D GetSystemDirectoryW(wchar_t *, D);
 DLL D GetCurrentProcessId();
-DLL B CreateProcessW(P, wchar_t *, H, H, B, D, H, P, Startup *, ProcessInfo *);
-DLL B GetExitCodeProcess(H, D *);
-#include "update_script.h"
-static H updateProcess = nullptr;
-static wchar_t updateCommand[32767];
 static History history;
 static const wchar_t *lastAction = L"Editor ready";
 static unsigned gizmoMode = 1;
@@ -471,95 +451,7 @@ static void launchGame() {
   showGrid = true;
   InvalidateRect(wnd, nullptr, 0);
 }
-static void checkUpdates() {
-  if (play) {
-    MessageBoxW(wnd, L"Stop Play before checking for updates.",
-                L"NOVA ENGINE Updates", 0x40);
-    return;
-  }
-  if (updateProcess) {
-    D code = 0;
-    if (GetExitCodeProcess(updateProcess, &code) && code == 259) {
-      MessageBoxW(wnd, L"The update window is already open.",
-                  L"NOVA ENGINE Updates", 0x40);
-      return;
-    }
-    CloseHandle(updateProcess);
-    updateProcess = nullptr;
-  }
-  wchar_t app[1024] = {};
-  D n = GetSystemDirectoryW(app, 900);
-  if (!n || n >= 900) {
-    MessageBoxW(wnd, L"Cannot find Windows PowerShell.", L"NOVA ENGINE Updates",
-                0x10);
-    return;
-  }
-  const wchar_t *tail = L"\\WindowsPowerShell\\v1.0\\powershell.exe";
-  for (U i = 0; tail[i]; i++)
-    app[n++] = tail[i];
-  app[n] = 0;
-  // Encode a UTF-16LE script as Base64, avoiding multiline command-line
-  // quoting.
-  static wchar_t source[12000];
-  U count = 0;
-  auto addSource = [&](P t) {
-    while (*t && count < 11999)
-      source[count++] = *t++;
-  };
-  addSource(L"$enginePid=");
-  D pid = GetCurrentProcessId();
-  wchar_t digits[16];
-  int k = 0;
-  do {
-    digits[k++] = wchar_t(L'0' + pid % 10);
-    pid /= 10;
-  } while (pid);
-  while (k)
-    source[count++] = digits[--k];
-  addSource(L"; ");
-  addSource(updateScript);
-  if (count >= 11999) {
-    MessageBoxW(wnd, L"Update script too large.", L"NOVA ENGINE Updates", 0x10);
-    return;
-  }
-  U pos = 0;
-  auto append = [&](P t) {
-    while (*t && pos < 32765)
-      updateCommand[pos++] = *t++;
-  };
-  append(L"\"");
-  append(app);
-  append(L"\" -NoLogo -NoProfile -STA -WindowStyle Hidden -EncodedCommand ");
-  const wchar_t *alphabet =
-      L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  U total = count * 2;
-  if (pos + ((total + 2) / 3) * 4 >= 32765) {
-    MessageBoxW(wnd, L"Update command too large.", L"NOVA ENGINE Updates", 0x10);
-    return;
-  }
-  auto byteAt = [&](U i) -> U {
-    return i < total ? (U(source[i / 2]) >> (8 * (i % 2))) & 255 : 0;
-  };
-  for (U i = 0; i < total; i += 3) {
-    U v = (byteAt(i) << 16) | (byteAt(i + 1) << 8) | byteAt(i + 2);
-    updateCommand[pos++] = alphabet[(v >> 18) & 63];
-    updateCommand[pos++] = alphabet[(v >> 12) & 63];
-    updateCommand[pos++] = i + 1 < total ? alphabet[(v >> 6) & 63] : L'=';
-    updateCommand[pos++] = i + 2 < total ? alphabet[v & 63] : L'=';
-  }
-  updateCommand[pos] = 0;
-  Startup st = {};
-  st.cb = sizeof(st);
-  ProcessInfo pi = {};
-  if (!CreateProcessW(app, updateCommand, nullptr, nullptr, 0, 0x08000000,
-                      nullptr, nullptr, &st, &pi)) {
-    MessageBoxW(wnd, L"Could not open Update Center.", L"NOVA ENGINE Updates",
-                0x10);
-    return;
-  }
-  CloseHandle(pi.thread);
-  updateProcess = pi.process;
-}
+#include "win_update_ui.h"
 static void chooseMaterial() {
   if (play || !scene.count)
     return;
@@ -1352,10 +1244,6 @@ static L proc(H h, U m, W w, L l) {
     surface.release();
     if (uiFont)
       DeleteObject(uiFont);
-    if (updateProcess) {
-      CloseHandle(updateProcess);
-      updateProcess = nullptr;
-    }
     KillTimer(h, 1);
     KillTimer(h, 2);
     trace("window destroyed\r\n");
