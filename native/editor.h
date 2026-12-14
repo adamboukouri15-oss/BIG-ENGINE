@@ -440,7 +440,7 @@ static void paintEditor(H target, int w, int h) {
       button(d, {rx, y, rw, 26}, o.dynamic ? L"Rigid body" : L"Static body", 10,
              !play, o.dynamic);
       y += 34;
-      label(d, {rx, y, rw, 24}, L"Collider: AABB", text);
+      label(d, {rx, y, rw, 24}, L"Collider: rotated bounds (AABB)", text);
       y += 30;
       label(d, {rx, y, rw, 24}, L"Gravity", muted);
       y += 26;

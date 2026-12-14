@@ -16,7 +16,7 @@ inline void startGame(GameSession&g,Scene&s,PhysicsWorld&w){
  g.firstGem=s.count;
  const float spots[5][2]={{0,2},{-4,-3},{4,-3},{-4,4},{4,4}};
  for(unsigned i=0;i<5;i++)gameObject(s,spots[i][0],1.4f,spots[i][1],.45f,.45f,.45f,1,.75f,.18f,1);
- g.total=s.count-g.firstGem;resetPhysics(w,s);w.body[0].grounded=true;
+ g.total=s.count-g.firstGem;resetPhysics(w,s);for(unsigned i=g.firstGem;i<s.count;i++)setSensor(w,s,i,true);w.body[0].grounded=true;
 }
 inline void gameTick(GameSession&g,Scene&s,PhysicsWorld&w,GameInput in){
  if(!g.active||g.won||!s.count)return;
