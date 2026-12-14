@@ -29,5 +29,14 @@ int main(){
  resetPhysics(w,s);assert(!w.body[1].sensor);
  auto before=s.obj[0].x;p.gravity=std::numeric_limits<float>::quiet_NaN();
  physicsStep(w,s,p,1.f/60);assert(s.obj[0].x==before);
+ p.gravity=0;p.friction=0;
+ reset(2);s.obj[0]=box(0,1.5f,0,1,1,1,true);s.obj[1]=box(0,.5f,0,2,1,2,false);
+ physicsStep(w,s,p,1.f/60);assert(w.body[0].grounded);
+ assert(pushBody(w,s,0,0,4));
+ for(int i=0;i<30;i++)physicsStep(w,s,p,1.f/60);
+ assert(s.obj[0].x>1.5f&&!w.body[0].grounded);
+ reset(2);s.obj[0]=box(0,1.5f,0,1,1,1,true);s.obj[1]=box(0,.5f,0,2,1,2,false);
+ assert(setSensor(w,s,1,true));physicsStep(w,s,p,1.f/60);assert(!w.body[0].grounded);
+ reset(1);s.obj[0]=box(0,.5f,0,1,1,1,true);assert(pushBody(w,s,0,1,5));physicsStep(w,s,p,1.f/60);assert(!w.body[0].grounded&&s.obj[0].y>.5f);
  puts("Physics: rotated collider bounds, sensor pass-through, overlap queries and invalid settings passed");
 }

@@ -19,6 +19,18 @@ inline float invMass(const Object&o){return o.dynamic?1.f/physClamp(o.sx*o.sy*o.
 inline void resetPhysics(PhysicsWorld&w,Scene&s){w.contacts=w.pairTests=w.triggerPairs=w.dynamicCount=0;for(unsigned i=0;i<128;i++){w.body[i]={{0,0,0},false,false};w.half[i][0]=w.half[i][1]=w.half[i][2]=0;}for(unsigned i=0;i<s.count;i++)s.obj[i].vy=0;}
 inline bool pushBody(PhysicsWorld&w,const Scene&s,unsigned i,unsigned axis,float speed){if(i>=s.count||axis>2||!s.obj[i].dynamic||!finiteRange(speed,40))return false;w.body[i].v[axis]=physClamp(w.body[i].v[axis]+speed,-40,40);return true;}
 inline bool overlapsOtherAxes(const PhysicsWorld&w,const Scene&s,unsigned i,unsigned j,unsigned axis){for(unsigned k=0;k<3;k++)if(k!=axis&&ab(coord(s.obj[i],k)-coord(s.obj[j],k))>=w.half[i][k]+w.half[j][k]-.0001f)return false;return true;}
+// Support is evaluated after movement so a body leaving a ledge is airborne.
+inline bool supported(const PhysicsWorld&w,const Scene&s,unsigned i){
+ const auto&o=s.obj[i];
+ if(w.body[i].v[1]>.0001f)return false;
+ if(ab(o.y-w.half[i][1])<.0002f)return true;
+ for(unsigned j=0;j<s.count;j++){
+  if(i==j||w.body[j].sensor)continue;
+  float gap=o.y-w.half[i][1]-s.obj[j].y-w.half[j][1];
+  if(ab(gap)<.0002f&&overlapsOtherAxes(w,s,i,j,1))return true;
+ }
+ return false;
+}
 inline void pairImpulse(PhysicsWorld&w,Scene&s,unsigned i,unsigned j,unsigned axis,float direction,float bounce){
  float va=w.body[i].v[axis],vb=s.obj[j].dynamic?w.body[j].v[axis]:0.f;
  float approach=(va-vb)*direction;if(approach<=0)return;
@@ -69,11 +81,11 @@ inline void physicsStep(PhysicsWorld&w,Scene&s,const PhysicsSettings&cfg,float d
    if(o.y<w.half[i][1]){o.y=w.half[i][1];if(b.v[1]<0)b.v[1]=0;}
    b.v[1]=physClamp(b.v[1]-cfg.gravity*t,-40,40);
    sweepAxis(w,s,i,1,t,cfg);sweepAxis(w,s,i,0,t,cfg);sweepAxis(w,s,i,2,t,cfg);
-   if(b.v[1]<=0&&ab(o.y-w.half[i][1])<.0001f)b.grounded=true;
+   b.grounded=supported(w,s,i);
    if(b.grounded){float damp=physClamp(1-cfg.friction*t,0,1);b.v[0]*=damp;b.v[2]*=damp;}
   }
   separatePairs(w,s);
-  for(unsigned i=0;i<s.count;i++)if(s.obj[i].dynamic){Object&o=s.obj[i];auto&b=w.body[i];if(o.y<w.half[i][1]){o.y=w.half[i][1];if(b.v[1]<0)b.v[1]=0;}o.vy=b.v[1];}
+  for(unsigned i=0;i<s.count;i++)if(s.obj[i].dynamic){Object&o=s.obj[i];auto&b=w.body[i];if(o.y<w.half[i][1]){o.y=w.half[i][1];if(b.v[1]<0)b.v[1]=0;}b.grounded=supported(w,s,i);o.vy=b.v[1];}
  } // Report current sensor/dynamic overlap pairs after the last substep.
  for(unsigned i=0;i<s.count;i++)if(s.obj[i].dynamic)
   for(unsigned j=0;j<s.count;j++)if(w.body[j].sensor){

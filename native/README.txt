@@ -1,4 +1,4 @@
-NOVA ENGINE V9.2.2 DEV — Native Windows x64
+NOVA ENGINE V9.2.4 DEV — Native Windows x64
 
 Development candidate with D3D11 hardware/WARP rendering, CPU fallback,
 per-object PBR presets, BGM2 projects, OBJ/GLB/glTF geometry import, texture preview (PNG/JPEG),
@@ -13,3 +13,5 @@ Do not bypass browser or Windows warnings. Signed promotion requires
 release review.
 
 Update Center opens the selected GitHub artifact in the browser and verifies the selected local ZIP against GitHub's SHA-256 and exact size. No credentials are stored, no automatic extraction or installation, and no files are replaced.
+
+V9.2.4: platform support, ledge and sensor handling; compact global physics controls and grounded state. Jolt bridge tests passed independently but are not included in the native executable.

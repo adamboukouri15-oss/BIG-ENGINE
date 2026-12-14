@@ -441,22 +441,33 @@ static void paintEditor(H target, int w, int h) {
              !play, o.dynamic);
       y += 34;
       label(d, {rx, y, rw, 24}, L"Collider: rotated bounds (AABB)", text);
-      y += 30;
-      label(d, {rx, y, rw, 24}, L"Gravity", muted);
       y += 26;
-      button(d, {rx, y, rw, 24}, L"Earth", 32, true,
-             physicsSettings.gravity == 9.81f);
-      y += 28;
-      button(d, {rx, y, rw, 24}, L"Moon", 33, true,
-             physicsSettings.gravity == 1.62f);
-      y += 28;
-      button(d, {rx, y, rw, 24}, L"Zero", 34, true,
-             physicsSettings.gravity == 0);
-      y += 30;
-      button(d, {rx, y, rw, 24}, L"Bounce medium", 39, true,
-             physicsSettings.bounce == .4f);
-      y += 28;
-      button(d, {rx, y, rw, 24}, L"Impulse +X", 41, play && o.dynamic);
+      if(play&&o.dynamic){
+        label(d,{rx,y,rw,20},physics.body[scene.selected].grounded?L"State: Grounded":L"State: Airborne",accent);
+      }else{
+        label(d,{rx,y,rw,20},L"Simulation settings / global",muted);
+      }
+      y+=23;
+      int third=(rw-8)/3;
+      label(d,{rx,y,rw,20},L"Gravity",muted);y+=21;
+      button(d,{rx,y,third,24},L"Earth",32,true,physicsSettings.gravity==9.81f);
+      button(d,{rx+third+4,y,third,24},L"Moon",33,true,physicsSettings.gravity==1.62f);
+      button(d,{rx+2*(third+4),y,third,24},L"Zero",34,true,physicsSettings.gravity==0);
+      y+=28;
+      label(d,{rx,y,rw,20},L"Friction",muted);y+=21;
+      button(d,{rx,y,third,24},L"Low",35,true,physicsSettings.friction==0);
+      button(d,{rx+third+4,y,third,24},L"Med",36,true,physicsSettings.friction==5);
+      button(d,{rx+2*(third+4),y,third,24},L"High",37,true,physicsSettings.friction==12);
+      y+=28;
+      label(d,{rx,y,rw,20},L"Bounce",muted);y+=21;
+      button(d,{rx,y,third,24},L"Off",38,true,physicsSettings.bounce==0);
+      button(d,{rx+third+4,y,third,24},L"Med",39,true,physicsSettings.bounce==.4f);
+      button(d,{rx+2*(third+4),y,third,24},L"High",40,true,physicsSettings.bounce==.8f);
+      y+=28;
+      button(d,{rx,y,third,24},L"+X",41,play&&o.dynamic);
+      button(d,{rx+third+4,y,third,24},L"+Z",42,play&&o.dynamic);
+      button(d,{rx+2*(third+4),y,third,24},L"+Y",43,play&&o.dynamic);
+      y+=26;
     }
     if (o.kind >= 2 && y + 30 < a.right.y + a.right.h) {
       auto &mesh = assets.meshes[o.kind - 2];
