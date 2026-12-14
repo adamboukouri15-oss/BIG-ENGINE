@@ -4,6 +4,10 @@
 #include "gameplay.h"
 #include "runtime.h"
 #include "animation.h"
+#include "skeleton.h"
+static Skeleton demoRig;
+static bool rigVisible=false,rigPreview=false;
+static unsigned rigFrame=0;
 static AnimClip animationClip;
 static bool animationPreview=false;
 static unsigned animationTarget=0;
@@ -405,13 +409,13 @@ static void toggle() {
     resetPhysics(physics, scene);
     play = true;
 #ifdef NOVA_JOLT_EDITOR
-    joltActive=!animationPreview&&startJolt();
+    joltActive=!animationPreview&&!rigPreview&&startJolt();
 #endif
     lastTick = GetTickCount64();
     simulationClock.reset();
     if (!SetTimer(wnd, 1, 33, nullptr)) {
       play = false;
-      animationPreview=false;
+      animationPreview=false;rigPreview=false;
 #ifdef NOVA_JOLT_EDITOR
       stopJolt();
 #endif
@@ -426,7 +430,7 @@ static void toggle() {
 #endif
     scene = saved;
     play = false;
-    animationPreview=false;
+    animationPreview=false;rigPreview=false;demoRig.rest();
     simulationClock.reset();
   }
   status();
@@ -567,6 +571,14 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id>=152&&id<=155){
+    if(id==154){if(rigPreview&&play){toggle();trace("Skeleton preview restored scene\r\n");}return;}
+    if(play)return;
+    if(id==152){demoRig.humanoid();rigVisible=true;lastAction=L"Humanoid demo rig / 15 bones";trace("Skeleton demo created\r\n");}
+    else if(id==153&&rigVisible){rigFrame=0;rigPreview=true;toggle();if(play)trace("Skeleton preview started\r\n");}
+    else if(id==155){rigVisible=false;demoRig.rest();}
+    InvalidateRect(wnd,nullptr,0);return;
+  }
   if(id==150||id==151){if(!play)animationFile(id==150);return;}
   if(id>=91&&id<=99){
     if(id==99){if(animationPreview&&play){toggle();trace("Animation preview restored scene\r\n");}return;}
@@ -836,7 +848,14 @@ static L proc(H h, U m, W w, L l) {
     if (w == 1 && play && !paused) {
       W now = GetTickCount64(), elapsed = now - lastTick;
       lastTick = now;
-      if(animationPreview){
+      if(rigPreview){
+        unsigned ticks=simulationClock.advance(elapsed);
+        if(ticks){
+          rigFrame=(rigFrame+ticks)%60;
+          if(!demoRig.walk(rigFrame)){toggle();}
+          else {static bool firstRigTick=true;if(firstRigTick){trace("Skeleton preview tick passed\r\n");firstRigTick=false;}}
+        }
+      }else if(animationPreview){
         unsigned ticks=simulationClock.advance(elapsed);
         if(ticks&&animationTarget<scene.count){
           animationClip.advance(ticks);animationClip.sample(animationClip.frame,scene.obj[animationTarget]);
@@ -1404,6 +1423,11 @@ extern "C" void entry() {
   AppendMenuW(anim,0,98,L"Clear session clip");
   AppendMenuW(anim,0,150,L"Save clip (.nva)");
   AppendMenuW(anim,0,151,L"Open clip (.nva)");
+  AppendMenuW(anim,0x800,0,nullptr);
+  AppendMenuW(anim,0,152,L"Create demo skeleton");
+  AppendMenuW(anim,0,153,L"Preview skeleton walk");
+  AppendMenuW(anim,0,154,L"Stop skeleton preview");
+  AppendMenuW(anim,0,155,L"Hide demo skeleton");
   AppendMenuW(menu,0x10,(W)anim,L"Animation");
   AppendMenuW(menu, 0, 2, L"Play / Stop\tP");
   AppendMenuW(menu, 0, 65, L"Game Demo - Crystal Quest");

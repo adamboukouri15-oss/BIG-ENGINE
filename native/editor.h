@@ -148,6 +148,26 @@ static void paintGizmo(H d) {
   if (pen)
     SelectObject(d, pen);
 }
+static void paintRig(H d){
+ if(!rigVisible||game.active)return;
+ RigJoint joints[Skeleton::maxBones];
+ // Stand-alone rig centered near viewport target, not bound to a scene mesh.
+ if(!demoRig.evaluate(joints,Skeleton::maxBones,{panx,1.08f,panz},0))return;
+ auto v=uiLayout.view;Camera c=makeCamera(v.w,v.h,yaw,pitch,zoom,panx,panz);
+ H pen=SelectObject(d,GetStockObject(19));
+ for(unsigned i=1;i<demoRig.count;i++){
+  Vec a=cameraPoint(c,joints[demoRig.bone[i].parent].point),b=cameraPoint(c,joints[i].point);
+  Screen x,y;if(!clipSegment(a,b)||!project(c,a,x)||!project(c,b,y))continue;
+  SetDCPenColor(d,0x62d9ff);
+  MoveToEx(d,v.x+x.x,v.y+x.y,nullptr);LineTo(d,v.x+y.x,v.y+y.y);
+ }
+ for(unsigned i=0;i<demoRig.count;i++){
+  Screen q;if(project(c,cameraPoint(c,joints[i].point),q))
+   rectFill(d,{int(v.x+q.x-3),int(v.y+q.y-3),7,7},i==0?0x60bcff:0xf2e4a8);
+ }
+ if(pen)SelectObject(d,pen);
+ label(d,{v.x+10,v.y+66,v.w-20,20},L"DEMO RIG / 15 BONES / no mesh binding",0x62d9ff);
+}
 static bool startGizmo(int x, int y) {
   Gizmo g = gizmo();
   auto v = uiLayout.view;
@@ -273,6 +293,7 @@ static void paintEditor(H target, int w, int h) {
     IntersectClipRect(d, a.view.x, a.view.y, a.view.x + a.view.w,
                       a.view.y + a.view.h);
     paintGizmo(d);
+    paintRig(d);
     RestoreDC(d, gizState);
   }
   rectFill(d, {a.view.x + 8, a.view.y + 8, 128, 23}, bg);
@@ -527,7 +548,7 @@ static void uiAction(U id) {
     InvalidateRect(wnd, nullptr, 0);
     return;
   }
-  if(id==90){contentTab=4;searchFocus=0;InvalidateRect(wnd,nullptr,0);return;}
+  if(id==90||id==156){contentTab=id==90?4:5;searchFocus=0;InvalidateRect(wnd,nullptr,0);return;}
   if (id == 70 || id == 71 || id == 72) {
     if (id == 70)
       contentTab = 3;

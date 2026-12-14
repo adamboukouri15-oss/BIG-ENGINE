@@ -20,6 +20,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   button(d, {205, top, 72, 25}, L"Console", 53, true, contentTab == 2);
   button(d, {280, top, 72, 25}, L"Profiler", 70, true, contentTab == 3);
   if(r.w>=450)button(d,{355,top,92,25},L"Animation",90,!game.active,contentTab==4);
+  if(r.w>=550)button(d,{450,top,92,25},L"Skeleton",156,!game.active,contentTab==5);
   if (r.w > 636 && contentTab < 2) {
     button(d, {r.w - 270, top, 104, 25}, L"+ Import mesh", 66, !play);
     button(d, {r.w - 160, top, 152, 25},
@@ -28,6 +29,18 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   }
   rectFill(d,{0,top+30,r.w,1},novaTheme::border);
   top += 38;
+  if(contentTab==5){
+    label(d,{10,top,r.w-20,20},L"Humanoid demo rig / 15 parent-linked bones",muted);
+    if(end-top>=49){
+      int bw=(r.w-24)/4;
+      button(d,{10,top+24,bw-3,24},L"Create rig",152,!play,rigVisible);
+      button(d,{10+bw,top+24,bw-3,24},L"Walk",153,!play&&rigVisible);
+      button(d,{10+2*bw,top+24,bw-3,24},L"Stop",154,rigPreview);
+      button(d,{10+3*bw,top+24,bw-3,24},L"Hide",155,!play&&rigVisible);
+    }
+    if(end-top>=78)label(d,{10,top+52,r.w-20,24},L"Root > Spine > Head / Arms / Legs. Preview only; no skinned mesh.",text);
+    return;
+  }
   if(contentTab==4){
     if(r.w<300||end-top<70)return;
     label(d,{10,top,r.w-20,20},L"Transform clip / 2 seconds / .nva",muted);
