@@ -527,6 +527,27 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id==86||id==87){
+    if(play)return;
+    if(id==87){
+      novaGpu::importedWidth=novaGpu::importedHeight=0;novaGpu::importedDirty=true;
+      InvalidateRect(wnd,nullptr,0);return;
+    }
+    static wchar_t path[1024];path[0]=0;
+    OFN o={};o.size=sizeof(o);o.owner=wnd;o.file=path;o.maxFile=1024;
+    o.filter=L"PNG or JPEG (*.png;*.jpg;*.jpeg)\0*.png;*.jpg;*.jpeg\0";o.flags=0x80000|0x1000|0x800|8;
+    if(!GetOpenFileNameW(&o))return;
+    static unsigned char scratch[novaTexture::maxBytes];
+    U width=0,height=0;
+    if(!novaTexture::decode(path,scratch,sizeof(scratch),width,height)){
+      trace("Texture import rejected\r\n");
+      MessageBoxW(wnd,L"Use a valid PNG or JPEG up to 1024 x 1024 and 16 MiB.",L"NOVA ENGINE | Texture preview",0x10);return;
+    }
+    memcpy(novaGpu::importedPixels,scratch,novaTexture::bytes(width,height));
+    novaGpu::importedWidth=width;novaGpu::importedHeight=height;novaGpu::importedDirty=true;
+    materialMode=3;
+    trace("Texture decoded to RGBA\r\n");InvalidateRect(wnd,nullptr,0);return;
+  }
   if(id>=81&&id<=85){
     if(!play&&scene.count&&scene.obj[scene.selected].material!=id-81){
       history.record(scene);scene.obj[scene.selected].material=id-81;
@@ -1251,6 +1272,8 @@ extern "C" void entry() {
   AppendMenuW(objectMaterials,0,84,L"Checker texture");
   AppendMenuW(objectMaterials,0,85,L"Rough textured metal");
   AppendMenuW(graphics,0x10,(W)objectMaterials,L"Assign selected object material");
+  AppendMenuW(graphics,0,86,L"Import PNG/JPEG texture preview...");
+  AppendMenuW(graphics,0,87,L"Restore built-in checker texture");
   AppendMenuW(menu, 0x10, (W)graphics, L"Graphics");
   H phys = CreatePopupMenu();
   AppendMenuW(phys, 0, 32, L"Gravity: Earth (9.81)");

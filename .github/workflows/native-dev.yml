@@ -76,6 +76,27 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
+      - name: Test native PNG and JPEG decoding
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $fixture=Join-Path $env:RUNNER_TEMP 'nova-texture'
+          New-Item -ItemType Directory -Path $fixture -Force | Out-Null
+          $bitmap=[Drawing.Bitmap]::new(8,8)
+          $graphics=[Drawing.Graphics]::FromImage($bitmap)
+          $graphics.Clear([Drawing.Color]::FromArgb(240,32,64))
+          $graphics.Dispose()
+          $bitmap.Save((Join-Path $fixture 'sample.png'),[Drawing.Imaging.ImageFormat]::Png)
+          $bitmap.Save((Join-Path $fixture 'sample.jpg'),[Drawing.Imaging.ImageFormat]::Jpeg)
+          $bitmap.Dispose()
+          $large=[Drawing.Bitmap]::new(1025,1)
+          $large.Save((Join-Path $fixture 'large.png'),[Drawing.Imaging.ImageFormat]::Png)
+          $large.Dispose()
+          [IO.File]::WriteAllBytes((Join-Path $fixture 'corrupt.png'),[byte[]](137,80,78,71,13,10,26,10,0))
+          clang++ -std=c++17 native/windows_texture.cpp -o "$env:RUNNER_TEMP/texture-test.exe"
+          if ($LASTEXITCODE) {throw 'Texture test compilation failed'}
+          Push-Location $fixture
+          try { & "$env:RUNNER_TEMP/texture-test.exe"; if ($LASTEXITCODE) {throw 'Texture test failed'} } finally {Pop-Location}
       - name: Test scene replacement on Windows
         shell: pwsh
         run: |
@@ -157,6 +178,7 @@ jobs:
             pbr-metal.png
             pbr-textured.png
             object-materials.png
+            imported-texture.png
             profile.png
             quest.png
           retention-days: 5

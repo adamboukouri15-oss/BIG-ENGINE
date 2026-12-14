@@ -150,6 +150,13 @@ Invoke-EditorCommand 79
 Start-Sleep 2
 Save-EditorCapture 'pbr-textured'
 if (!(Select-String -LiteralPath $log -SimpleMatch 'D3D11 PBR texture rendered pixels' -Quiet)) {throw 'PBR texture did not draw'}
+Invoke-SceneDialog 86 (Join-Path $env:RUNNER_TEMP 'nova-texture/sample.png')
+Start-Sleep 1
+Save-EditorCapture 'imported-texture'
+foreach ($marker in 'Texture decoded to RGBA','Imported texture uploaded to D3D11','Imported texture preview frame rendered') {
+  if (!(Select-String -LiteralPath $log -SimpleMatch $marker -Quiet)) {throw "Missing texture trace: $marker"}
+}
+Invoke-EditorCommand 87
 Invoke-EditorCommand 76
 Invoke-EditorCommand 3
 Invoke-EditorCommand 83

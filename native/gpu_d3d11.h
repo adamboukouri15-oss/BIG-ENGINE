@@ -1,4 +1,5 @@
 #pragma once
+#include "texture_wic.h"
 // D3D11 offscreen triangle backend for the freestanding Win32 build.
 // Uses system DLLs, public COM ABI, and a bounded staging readback to retain GDI overlays.
 namespace novaGpu {
@@ -18,6 +19,9 @@ static_assert(sizeof(Constants)==64&&sizeof(SamplerDesc)==52&&sizeof(Subresource
 static_assert(sizeof(BufferDesc)==24&&sizeof(TextureDesc)==44&&sizeof(RasterDesc)==40&&sizeof(Element)==32);
 static constexpr U capacity=(128*8+MeshBudget)*12;
 static Vertex vertices[capacity];
+static unsigned char importedPixels[novaTexture::maxBytes];
+static U importedWidth=0,importedHeight=0;
+static bool importedDirty=false;
 static const char shader[]=R"HLSL(
 cbuffer Material : register(b0) {
  float4 eye; float4 light; float4 tint; float4 params;
@@ -64,7 +68,7 @@ float4 ps(O o):SV_TARGET {
 )HLSL";
 struct Backend{
  H runtime,compiler,device,context,vs,ps,layout,buffer,raster,rt,rtv,depth,dsv,readback,constants,texture,textureView,sampler;
- int width,height;unsigned mode,reportedMaterial;bool attempted,reported;
+ int width,height;unsigned mode,reportedMaterial;bool attempted,reported,importedFrameReported;
  void targets(){
   if(context)method<void(*)(H,U,const H*,H)>(context,33)(context,0,nullptr,nullptr);
   drop(rtv);drop(dsv);drop(rt);drop(depth);drop(readback);width=height=0;
@@ -104,12 +108,24 @@ struct Backend{
   if(method<I(*)(H,const BufferDesc*,const void*,H*)>(device,3)(device,&desc,nullptr,&buffer)<0
    ||method<I(*)(H,const RasterDesc*,H*)>(device,22)(device,&rd,&raster)<0
    ||method<I(*)(H,const BufferDesc*,const void*,H*)>(device,3)(device,&cb,nullptr,&constants)<0)return false;
-  static unsigned pixels[64*64];for(U y=0;y<64;y++)for(U x=0;x<64;x++)pixels[y*64+x]=materialTexel(x,y);
-  TextureDesc td={64,64,1,1,28,1,0,1,8,0,0};Subresource data={pixels,64*4,64*64*4};
   SamplerDesc sd={0x15,1,1,1,0,1,1,{0,0,0,0},0,0};
-  return method<I(*)(H,const TextureDesc*,const void*,H*)>(device,5)(device,&td,&data,&texture)>=0
-   &&method<I(*)(H,H,const void*,H*)>(device,7)(device,texture,nullptr,&textureView)>=0
-   &&method<I(*)(H,const SamplerDesc*,H*)>(device,23)(device,&sd,&sampler)>=0;
+  return method<I(*)(H,const SamplerDesc*,H*)>(device,23)(device,&sd,&sampler)>=0&&uploadTexture();
+ }
+ bool uploadTexture(){
+  static unsigned checker[64*64];
+  U w=importedWidth?importedWidth:64,h=importedHeight?importedHeight:64;
+  if(!importedWidth)for(U y=0;y<64;y++)for(U x=0;x<64;x++)checker[y*64+x]=materialTexel(x,y);
+  const void* data=importedWidth?static_cast<const void*>(importedPixels):static_cast<const void*>(checker);
+  TextureDesc td={w,h,1,1,28,1,0,1,8,0,0};Subresource pixels={data,w*4,w*h*4};
+  H next=nullptr,nextView=nullptr;
+  bool ok=method<I(*)(H,const TextureDesc*,const void*,H*)>(device,5)(device,&td,&pixels,&next)>=0
+    &&method<I(*)(H,H,const void*,H*)>(device,7)(device,next,nullptr,&nextView)>=0;
+  if(!ok){drop(nextView);drop(next);return false;}
+  H empty=nullptr;
+  method<void(*)(H,U,U,const H*)>(context,8)(context,0,1,&empty);
+  drop(textureView);drop(texture);texture=next;textureView=nextView;importedDirty=false;importedFrameReported=false;
+  if(importedWidth)trace("Imported texture uploaded to D3D11\r\n");
+  return true;
  }
  bool resize(int w,int h){
   if(w==width&&h==height&&rtv&&dsv&&readback)return true;
@@ -125,6 +141,7 @@ struct Backend{
  }
  bool render(ViewSurface &surface,unsigned requested,const Camera& camera,Light sun,unsigned material){
   if(!requested||!surface.pixels||!init(requested)||!resize(surface.width,surface.height)||!GdiFlush())return false;
+  if(importedDirty&&!uploadTexture())return false;
   U count=0, materialMask=0;
   for(int i=0;i<faceCount;i++){
    auto &f=faces[i];unsigned mode=material?material:f.material;
@@ -179,6 +196,9 @@ struct Backend{
     if(materialMask&((1u<<3)|(1u<<4)))trace("D3D11 PBR texture rendered pixels\r\n");
     if(!material&&(materialMask&(materialMask-1)))trace("D3D11 mixed object materials submitted and frame rendered\r\n");
     reportedMaterial=materialMask;
+  }
+  if(any&&importedWidth&&(materialMask&((1u<<3)|(1u<<4)))&&!importedFrameReported){
+    trace("Imported texture preview frame rendered\r\n");importedFrameReported=true;
   }
   return any;
  }
