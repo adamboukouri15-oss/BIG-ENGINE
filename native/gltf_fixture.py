@@ -46,3 +46,20 @@ j=json.dumps(rigdoc,separators=(',',':')).encode()
 j+=b' '*(-len(j)%4)
 p=weighted+b'\0'*(-len(weighted)%4)
 (out/'weighted.glb').write_bytes(struct.pack('<III',0x46546c67,2,28+len(j)+len(p))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(p),0x004e4942)+p)
+
+# Full-detail static original grid with floating UVs (no third-party assets).
+side=70
+points=b''.join(struct.pack('<3f',x/(side-1),y/(side-1),0) for y in range(side) for x in range(side))
+uv=b''.join(struct.pack('<2f',x/(side-1),y/(side-1)) for y in range(side) for x in range(side))
+indices=[]
+for y in range(side-1):
+    for x in range(side-1):
+        a=y*side+x
+        indices.extend((a,a+1,a+side,a+1,a+side+1,a+side))
+ind=struct.pack('<'+'H'*len(indices),*indices)
+raw=points+uv+ind
+full={"asset":{"version":"2.0"},"buffers":[{"byteLength":len(raw)}],"bufferViews":[{"buffer":0,"byteLength":len(points)},{"buffer":0,"byteOffset":len(points),"byteLength":len(uv)},{"buffer":0,"byteOffset":len(points)+len(uv),"byteLength":len(ind)}],"accessors":[{"bufferView":0,"componentType":5126,"count":side*side,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":side*side,"type":"VEC2"},{"bufferView":2,"componentType":5123,"count":len(indices),"type":"SCALAR"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"TEXCOORD_0":1},"indices":2}]}],"nodes":[{"mesh":0}]}
+j=json.dumps(full,separators=(',',':')).encode()
+j+=b' '*(-len(j)%4)
+p=raw+b'\0'*(-len(raw)%4)
+(out/'full-static.glb').write_bytes(struct.pack('<III',0x46546c67,2,28+len(j)+len(p))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(p),0x004e4942)+p)

@@ -115,6 +115,12 @@ Invoke-EditorCommand 164
 foreach($marker in 'glTF skeleton animation imported','glTF weighted mesh imported','Imported skinned mesh submitted during preview','Imported rig preview started','Imported rig animation tick passed','Imported animation clip switched','Imported rig preview stopped'){
  if(!(Select-String -LiteralPath (Join-Path $env:TEMP $logName) -SimpleMatch $marker -Quiet)){throw "Missing rig trace: $marker"}
 }
+Invoke-SceneDialog 167 (Join-Path $env:RUNNER_TEMP 'nova-gltf/full-static.glb')
+Start-Sleep -Milliseconds 900
+foreach($marker in 'Full detail static glTF preview imported','Static preview UVs retained','Full detail static preview submitted'){
+ if(!(Select-String -LiteralPath (Join-Path $env:TEMP $logName) -SimpleMatch $marker -Quiet)){throw "Missing static preview trace: $marker"}
+}
+Invoke-EditorCommand 168
 Invoke-EditorCommand 67
 Save-EditorCapture 'district'
 # Exercise the actual custom toolbar hit regions, not just WM_COMMAND.

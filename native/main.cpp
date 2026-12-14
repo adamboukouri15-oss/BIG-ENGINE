@@ -293,6 +293,7 @@ static bool showShadows = true, showGrid = true;
 #include "graphics_probe.h"
 static Library assets;
 #include "import_obj.h"
+#include "win_static_preview.h"
 #include "win_rig_import.h"
 #include "software_renderer.h"
 static void cmd(U id);
@@ -476,6 +477,12 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id==167||id==168){
+    if(play||game.active)return;
+    if(id==167){if(openStaticPreview())lastAction=L"Full detail preview (not saved / flat material)";}
+    else{staticModelVisible=false;lastAction=L"Full detail preview closed";}
+    InvalidateRect(wnd,nullptr,0);return;
+  }
   if(id==165||id==166){
     if(!importedVisible||!importedClips.count||(play&&!importedPreview))return;
     unsigned n=importedClips.count;
@@ -1287,6 +1294,8 @@ extern "C" void entry() {
     ExitProcess(1);
   H menu = CreateMenu(), f = CreatePopupMenu(), s = CreatePopupMenu();
   AppendMenuW(f, 0, 66, L"Import OBJ / GLB / glTF...");
+  AppendMenuW(f, 0, 167, L"Preview full-detail static GLB / glTF...");
+  AppendMenuW(f, 0, 168, L"Close full-detail preview");
   AppendMenuW(f, 0, 67, L"Harbor district");
   AppendMenuW(f, 0, 11, L"New empty scene");
   AppendMenuW(f, 0, 3, L"Demo scene");

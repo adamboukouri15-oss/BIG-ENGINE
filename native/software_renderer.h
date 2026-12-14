@@ -11,7 +11,9 @@ struct Face {
   Vec world[6], normal, albedo;
   unsigned material;
 };
-static Face faces[(128 * 8 + MeshBudget)];
+static constexpr unsigned FaceCapacity=novaGltf::StaticPreview::maxTriangles;
+static_assert(FaceCapacity>=128*8+MeshBudget);
+static Face faces[FaceCapacity];
 static int faceCount;
 static D rgb(float r, float g, float b) {
   return (D)(clamp01(r) * 255) | ((D)(clamp01(g) * 255) << 8) |
@@ -30,7 +32,7 @@ static void addFace(const Camera &c, const Vec *p, int n, D color,
                     bool selected, Vec normal, Vec albedo, unsigned material) {
   Vec clipped[6];
   int cnt = clipPolygon(p, n, clipped);
-  if (cnt < 3 || faceCount >= (128 * 8 + MeshBudget))
+  if (cnt < 3 || faceCount >= int(FaceCapacity))
     return;
   Face &f = faces[faceCount];
   f.n = cnt;
@@ -127,9 +129,22 @@ static void submitImportedSkin(const Camera& c,Light sun){
  }
  if(importedPreview&&faceCount>before){static bool logged=false;if(!logged){trace("Imported skinned mesh submitted during preview\r\n");logged=true;}}
 }
+static void submitStaticPreview(const Camera&c,Light sun){
+ Object tint={staticModelX,1,staticModelZ,1,1,1,.65f,.70f,.77f,0,0,0,0,1};
+ int before=faceCount;
+ for(unsigned i=0;i<staticModel.triangles;i++){
+  Vec p[3],camera[3];
+  for(unsigned k=0;k<3;k++){p[k]=staticModel.points[staticModel.faces[i].index[k]];p[k].x+=staticModelX;p[k].z+=staticModelZ;camera[k]=cameraPoint(c,p[k]);}
+  Vec normal=unit3(cross3(sub3(p[1],p[0]),sub3(p[2],p[0])));
+  float f=sun.ambient+sun.diffuse*clamp01(dot3(normal,sun.dir));
+  Vec col={clamp01(tint.r*f*sun.tint.x),clamp01(tint.g*f*sun.tint.y),clamp01(tint.b*f*sun.tint.z)};
+  addFace(c,camera,3,rgb(col.x,col.y,col.z),false,normal,{tint.r,tint.g,tint.b},1);
+ }
+ if(faceCount>before){static bool logged=false;if(!logged){trace("Full detail static preview submitted\r\n");logged=true;}}
+}
 static void flushFaces(H hdc, bool wireMode) {
   // Stable back-to-front merge sort. Only move indices.
-  static int indices[MeshBudget + 1024], scratch[MeshBudget + 1024];
+  static int indices[FaceCapacity], scratch[FaceCapacity];
   int *order = indices, *tmp = scratch;
   for (int i = 0; i < faceCount; i++)
     order[i] = i;
@@ -190,10 +205,13 @@ static void draw(H target, int w, int h) {
       line(hdc, c, {-20, 0, float(i)}, {20, 0, float(i)},
            i ? rgb(.24f, .30f, .35f) : rgb(.25f, .39f, .70f));
     }
-  if (showShadows)
+  bool modelOnly=staticModelVisible&&!play&&!game.active;
+  if (showShadows&&!modelOnly)
     for (U i = 0; i < scene.count; i++)
       shadow(hdc, c, scene.obj[i], sun);
   faceCount = 0;
+  if(modelOnly)submitStaticPreview(c,sun);
+  else {
   for (U i = 0; i < scene.count; i++) {
     const Object &o = scene.obj[i];
     if (outsideView(c, o))
@@ -203,6 +221,7 @@ static void draw(H target, int w, int h) {
   }
   submitSkin(c,sun);
   submitImportedSkin(c,sun);
+  }
   visibleFaces = faceCount;
   gpuUsed = hdc != target && gpuMode && novaGpu::backend.render(surface,gpuMode,c,sun,materialMode);
   depthUsed = !gpuUsed && hdc != target && surface.render();

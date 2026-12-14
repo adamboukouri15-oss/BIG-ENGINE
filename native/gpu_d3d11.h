@@ -17,7 +17,7 @@ struct Subresource{const void* data;U row,slice;};
 struct SamplerDesc{U filter,u,v,w;float bias;U anisotropy,comparison;float border[4],minLod,maxLod;};
 static_assert(sizeof(Constants)==64&&sizeof(SamplerDesc)==52&&sizeof(Subresource)==16);
 static_assert(sizeof(BufferDesc)==24&&sizeof(TextureDesc)==44&&sizeof(RasterDesc)==40&&sizeof(Element)==32);
-static constexpr U capacity=(128*8+MeshBudget)*12;
+static constexpr U capacity=FaceCapacity*12;
 static Vertex vertices[capacity];
 static unsigned char importedPixels[novaTexture::maxBytes];
 static U importedWidth=0,importedHeight=0;

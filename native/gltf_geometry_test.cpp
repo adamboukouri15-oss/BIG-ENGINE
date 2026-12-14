@@ -1,4 +1,5 @@
 #include "import_gltf_geometry.h"
+#include "static_preview.h"
 #include "mesh_project.h"
 #include <cassert>
 #include <cstdio>
@@ -6,6 +7,7 @@
 #include <string>
 #include <vector>
 static novaGltf::Importer importer;
+static novaGltf::StaticPreview detailed;
 static Mesh m;
 static Library library,restored;
 static MeshProject bundle;
@@ -69,7 +71,14 @@ int main(){
  for(unsigned y=0;y<side-1;y++)for(unsigned x=0;x<side-1;x++){unsigned a=y*side+x;for(unsigned v:{a,a+1,a+side,a+1,a+side+1,a+side})u16(v);}
  auto bytes=large.size();large.resize(3*1024*1024);
  std::string doc="{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":"+std::to_string(large.size())+"}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":"+std::to_string(vc*12)+"},{\"buffer\":0,\"byteOffset\":"+std::to_string(vc*12)+",\"byteLength\":"+std::to_string(ic*2)+"}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":"+std::to_string(vc)+",\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5123,\"count\":"+std::to_string(ic)+",\"type\":\"SCALAR\"}],\"nodes\":[{\"mesh\":0}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]}";
- assert(parse(glb(doc,large))&&importer.reduced&&validMesh(m)&&m.vertices<=1024&&m.triangles<=2048&&m.triangles>100);
+ auto full=glb(doc,large);
+ assert(importer.prepare(full.data(),unsigned(full.size()))&&detailed.parse(importer));
+ assert(detailed.vertices==vc&&detailed.triangles==ic/3&&!detailed.hasUV);
+ assert(parse(full)&&importer.reduced&&validMesh(m)&&m.vertices<=1024&&m.triangles<=2048&&m.triangles>100);
+ auto malformed=glb(doc,large);
+ malformed[malformed.size()-large.size()+bytes-2]=255;
+ malformed[malformed.size()-large.size()+bytes-1]=255;
+ assert(importer.prepare(malformed.data(),unsigned(malformed.size()))&&!detailed.parse(importer));
  large[bytes-2]=255;large[bytes-1]=255;
  assert(!parse(glb(doc,large))&&!importer.reduced);
  assert(parse(b)&&!importer.reduced);library.count=1;library.meshes[0]=m;
