@@ -1,67 +1,43 @@
-// Isolated compatibility test: use NOVA scene data without modifying the editor.
-#include <Jolt/Jolt.h>
-#include <Jolt/RegisterTypes.h>
-#include <Jolt/Core/Factory.h>
-#include <Jolt/Core/TempAllocator.h>
-#include <Jolt/Core/JobSystemThreadPool.h>
-#include <Jolt/Physics/PhysicsSystem.h>
-#include <Jolt/Physics/Body/BodyCreationSettings.h>
-#include <Jolt/Physics/Collision/Shape/BoxShape.h>
-#include "../core.h"
-#include <cmath>
-#include <cstdio>
-#include <cstdlib>
-namespace {
-using namespace JPH;
-constexpr ObjectLayer fixedLayer=0, movingLayer=1;
-class Layers final:public BroadPhaseLayerInterface {
- public:
- uint GetNumBroadPhaseLayers() const override {return 2;}
- BroadPhaseLayer GetBroadPhaseLayer(ObjectLayer l) const override {return BroadPhaseLayer(uint8(l));}
-#if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
- const char* GetBroadPhaseLayerName(BroadPhaseLayer l) const override {return l==BroadPhaseLayer(0)?"Static":"Dynamic";}
-#endif
-};
-class Pairs final:public ObjectLayerPairFilter {
- public: bool ShouldCollide(ObjectLayer a,ObjectLayer b)const override{return a==movingLayer||b==movingLayer;}
-};
-class Broad final:public ObjectVsBroadPhaseLayerFilter {
- public: bool ShouldCollide(ObjectLayer a,BroadPhaseLayer b)const override{return a==movingLayer||b==BroadPhaseLayer(1);}
-};
-void require(bool ok,const char* msg){if(!ok){std::fprintf(stderr,"%s\n",msg);std::exit(1);}}
-void run(){
- Layers layers;Pairs pairs;Broad broad;
- TempAllocatorImpl scratch(8*1024*1024);
- JobSystemThreadPool jobs(cMaxPhysicsJobs,cMaxPhysicsBarriers,1);
- PhysicsSystem world;
- world.Init(256,0,4096,4096,layers,broad,pairs);
- world.SetGravity(Vec3(0,-9.81f,0));
- auto& api=world.GetBodyInterface();
- auto add=[&](const Object& o){
-  const bool dyn=o.dynamic!=0;
-  BodyCreationSettings settings(new BoxShape(Vec3(o.sx*.5f,o.sy*.5f,o.sz*.5f),.02f),
-   RVec3(o.x,o.y,o.z),Quat::sRotation(Vec3::sAxisY(),o.angle*.01745329252f),
-   dyn?EMotionType::Dynamic:EMotionType::Static,dyn?movingLayer:fixedLayer);
-  settings.mFriction=.5f;settings.mRestitution=0;
-  BodyID id=api.CreateAndAddBody(settings,dyn?EActivation::Activate:EActivation::DontActivate);
-  require(!id.IsInvalid(),"Body creation failed");return id;
- };
- Scene scene{};scene.magic=MAGIC;scene.count=3;
- scene.obj[0]={0,-.5f,0,20,1,20,.5f,.5f,.5f,0,0,0,0,0};
- scene.obj[1]={0,4,0,1,1,1,.5f,.5f,.5f,0,0,0,1,0};
- scene.obj[2]={4,1,0,1,2,3,.5f,.5f,.5f,45,0,0,0,0};
- BodyID ids[3]={add(scene.obj[0]),add(scene.obj[1]),add(scene.obj[2])};
- world.OptimizeBroadPhase();
- for(int i=0;i<240;i++)require(world.Update(1.f/60,1,&scratch,&jobs)==EPhysicsUpdateError::None,"Update failed");
- auto pos=api.GetPosition(ids[1]);
- scene.obj[1].x=float(pos.GetX());scene.obj[1].y=float(pos.GetY());scene.obj[1].z=float(pos.GetZ());
- require(std::fabs(scene.obj[1].y-.5f)<.05f,"Dynamic body did not settle on floor");
- require(valid(scene),"NOVA scene roundtrip failed");
- api.AddImpulse(ids[1],Vec3(0,5,0));
- for(int i=0;i<5;i++)require(world.Update(1.f/60,1,&scratch,&jobs)==EPhysicsUpdateError::None,"Impulse update failed");
- require(api.GetPosition(ids[1]).GetY()>.51f,"Impulse did not move body");
- for(auto id:ids){api.RemoveBody(id);api.DestroyBody(id);}
- std::puts("Jolt probe: NOVA boxes, fixed step, floor contact, impulse and scene readback passed");
+#include "scene_bridge.h"
+using namespace novaJolt;
+static void require(bool ok,const char* msg){if(!ok){std::fprintf(stderr,"%s\n",msg);std::exit(1);}}
+static void ticks(World& w,Scene& s,unsigned n){
+ for(unsigned i=0;i<n;i++)require(w.step(),"Step failed");
+ require(w.read(s)&&valid(s,9),"Scene readback failed");
 }
+static Object box(float x,float y,float z,float sx,float sy,float sz,bool dynamic,float angle=0){
+ return {x,y,z,sx,sy,sz,.5f,.5f,.5f,angle,0,0,unsigned(dynamic),0};
+}
+static void run(){
+ World w;
+ Scene s{};s.magic=MAGIC;s.count=3;
+ s.obj[0]=box(0,-.5f,0,20,1,20,false);
+ s.obj[1]=box(0,4,0,1,1,1,true);
+ s.obj[2]=box(4,1,0,1,2,3,false,45);
+ require(w.load(s)&&w.size()==3,"Load failed");
+ ticks(w,s,240);
+ float settled=s.obj[1].y;
+ require(std::fabs(settled-.5f)<.05f,"Floor contact failed");
+ require(!w.impulse(0,0,5,0)&&!w.impulse(3,0,5,0),"Invalid impulse accepted");
+ require(w.impulse(1,0,5,0),"Impulse rejected");
+ ticks(w,s,5);
+ std::printf("Box settled %.4f, after impulse %.4f, vy %.4f\n",settled,s.obj[1].y,s.obj[1].vy);
+ require(s.obj[1].y>settled+.1f&&s.obj[1].vy>1,"Mass-normalized impulse failed");
+ ticks(w,s,240);
+ require(std::fabs(s.obj[1].y-.5f)<.05f,"Box did not settle again");
+ // Capsule dimensions must fit the existing scene layout. Lock angular movement.
+ s.obj[1]=box(0,3,0,.8f,1.8f,.8f,true);
+ s.obj[2]=box(3,1,0,1,2,5,false);
+ require(w.load(s,1),"Capsule load failed");ticks(w,s,180);
+ require(std::fabs(s.obj[1].y-.9f)<.06f,"Capsule floor failed");
+ for(unsigned i=0;i<90;i++){require(w.velocity(1,4,0,0),"Motor command failed");ticks(w,s,1);}
+ std::printf("Capsule stopped at x %.4f\n",s.obj[1].x);
+ require(s.obj[1].x>1&&s.obj[1].x<2.15f,"Capsule wall collision failed");
+ require(w.impulse(1,0,5,0),"Capsule impulse rejected");ticks(w,s,5);
+ require(s.obj[1].y>1.02f,"Capsule jump failed");
+ require(!w.load(s,0),"Static capsule accepted");
+ w.clear();require(w.size()==0&&!w.velocity(1,1,0,0),"Clear failed");
+ require(w.load(s,1),"Reload failed");w.clear();
+ std::puts("Jolt bridge: floor, mass, impulse, capsule collision, scene sync and reset passed");
 }
 int main(){JPH::RegisterDefaultAllocator();JPH::Factory::sInstance=new JPH::Factory();JPH::RegisterTypes();run();JPH::UnregisterTypes();delete JPH::Factory::sInstance;JPH::Factory::sInstance=nullptr;}
