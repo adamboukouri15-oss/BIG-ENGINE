@@ -12,3 +12,7 @@ p=binary+b'\0'*(-len(binary)%4)
 (out/'triangle.glb').write_bytes(struct.pack('<III',0x46546c67,2,28+len(j)+len(p))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(p),0x004e4942)+p)
 doc['buffers'][0]['uri']='data:application/octet-stream;base64,'+base64.b64encode(binary).decode()
 (out/'triangle.gltf').write_text(json.dumps(doc),encoding='ascii')
+
+(out/'triangle.bin').write_bytes(binary)
+doc['buffers'][0]['uri']='triangle.bin'
+(out/'external.gltf').write_text(json.dumps(doc),encoding='ascii')

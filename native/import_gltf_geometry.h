@@ -25,6 +25,21 @@ inline bool decode64(const Json& j,int token,unsigned char* out,unsigned expecte
  }return n==expected;
 }
 struct Access {const unsigned char* p;unsigned count,stride,component;};
+using LocalBuffer=bool(*)(const char*,unsigned char*,unsigned,void*);
+// Only a single adjacent ASCII .bin filename; never a URL or a path.
+inline bool localName(const Json& j,int token,char (&name)[128]){
+ if(token<0||j.t[token].kind!='"')return false;
+ unsigned a=j.t[token].begin+1,n=j.t[token].end-1-a;
+ if(n<5||n>=128)return false;
+ for(unsigned i=0;i<n;i++){
+  char c=char(j.s[a+i]);
+  if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.'||c==' '))return false;
+  if(c=='.'&&(i==0||j.s[a+i-1]=='.'))return false;
+  name[i]=c;
+ }
+ name[n]=0;
+ return name[n-4]=='.'&&(name[n-3]=='b'||name[n-3]=='B')&&(name[n-2]=='i'||name[n-2]=='I')&&(name[n-1]=='n'||name[n-1]=='N');
+}
 struct Importer {
  Json j;unsigned char decoded[maxBinary];Mesh scratch;const unsigned char* bin=nullptr;unsigned size=0;
  bool access(unsigned index,bool position,Access& result){
@@ -45,7 +60,7 @@ struct Importer {
   if(n-1>(length-offset-element)/stride)return false;
   result={bin+base+offset,n,stride,component};return true;
  }
- bool parse(Mesh& out,const unsigned char* data,unsigned len,const wchar_t* filename){
+ bool parse(Mesh& out,const unsigned char* data,unsigned len,const wchar_t* filename,LocalBuffer local=nullptr,void* context=nullptr){
   if(!data||!filename||!len||len>maxFile)return false;
   const unsigned char* json=data;unsigned jsonLen=len,binLen=0;bin=nullptr;size=0;
   bool glb=len>=4&&readLE(data)==0x46546c67;
@@ -63,7 +78,7 @@ struct Importer {
      !j.absent(0,"extensionsRequired")||buffer<0||j.item(buffers,1)>=0||
      !j.uintField(buffer,"byteLength",size)||!size||size>maxBinary)return false;
   if(glb){if(!j.absent(buffer,"uri")||binLen<size||binLen-size>3)return false;}
-  else{if(!decode64(j,j.field(buffer,"uri"),decoded,size))return false;bin=decoded;}
+  else{int uri=j.field(buffer,"uri");if(!decode64(j,uri,decoded,size)){char name[128]={};if(!local||!localName(j,uri,name)||!local(name,decoded,size,context))return false;}bin=decoded;}
   int meshes=j.field(0,"meshes"),mesh=j.item(meshes,0);
   if(mesh<0||j.item(meshes,1)>=0)return false;
   int primitives=j.field(mesh,"primitives");

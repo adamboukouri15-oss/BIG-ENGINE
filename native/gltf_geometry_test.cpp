@@ -29,8 +29,19 @@ static Bytes glb(std::string j,Bytes bin){
 }
 static bool parse(const Bytes& b){return importer.parse(m,b.data(),unsigned(b.size()),L"triangle.glb");}
 static bool parse(const std::string& j){return importer.parse(m,reinterpret_cast<const unsigned char*>(j.data()),unsigned(j.size()),L"triangle.gltf");}
+static unsigned localCalls=0;
+static bool localRead(const char* name,unsigned char* out,unsigned n,void* context){
+ ++localCalls;auto& b=*static_cast<Bytes*>(context);
+ if(std::strcmp(name,"triangle.bin")||n!=b.size())return false;
+ std::memcpy(out,b.data(),n);return true;
+}
 int main(){
  auto bin=geometry();auto j=json();auto b=glb(j,bin);
+ auto local=[&](const std::string& uri){auto doc=json(",\"uri\":\""+uri+"\"");return importer.parse(m,reinterpret_cast<const unsigned char*>(doc.data()),unsigned(doc.size()),L"local.gltf",localRead,&bin);};
+ assert(local("triangle.bin")&&localCalls==1);
+ for(auto bad:{"../triangle.bin","sub/triangle.bin","C:triangle.bin","https://example.invalid/triangle.bin","%2e%2e.bin",".hidden.bin","a..bin","triangle.exe"})assert(!local(bad));
+ assert(localCalls==1);
+ assert(!local("missing.bin")&&localCalls==2);
  assert(parse(b)&&m.vertices==3&&m.triangles==1&&validMesh(m));assert(m.faces[0].index[2]==2);
  assert(parse(json(",\"uri\":\"data:application/octet-stream;base64,"+encode(bin)+"\"")));
  assert(parse(json(",\"uri\":\"data:application/gltf-buffer;base64,"+encode(bin)+"\"")));
