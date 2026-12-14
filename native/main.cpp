@@ -1151,6 +1151,7 @@ static L proc(H h, U m, W w, L l) {
       DestroyWindow(h);
     return 0;
   case 2:
+    surface.release();
     if (uiFont)
       DeleteObject(uiFont);
     if (updateProcess) {

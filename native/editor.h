@@ -215,11 +215,11 @@ static void paintEditor(H target, int w, int h) {
   button(d, {center + 64, 6, 76, 27}, paused ? L"Resume" : L"Pause", 44, play,
          paused);
   button(d, {center + 144, 6, 61, 27}, L"Stop", 13, play);
-  if (w > 1160)
+  if (w > 950)
     button(d, {w - 326, 6, 89, 27}, L"District", 67, !play);
   if (w > 900)
     button(d, {w - 126, 6, 116, 27}, L"Update Center", 18, !play);
-  if (w > 1040)
+  if (w > 865)
     button(d, {w - 232, 6, 100, 27}, L"Crystal Quest", 65, !play);
   rectFill(d, a.left, panel);
   rectFill(d, a.right, panel);
@@ -351,8 +351,7 @@ static void paintEditor(H target, int w, int h) {
            inspectorTab == 2);
     y += 30;
     if (inspectorTab == 0) {
-      const wchar_t *labels[] = {L"X", L"Y", L"Z", L"Y rotation",
-                                 L"X", L"Y", L"Z"};
+      const wchar_t *labels[] = {L"X", L"Y", L"Z", L"Yaw", L"X", L"Y", L"Z"};
       float vals[] = {o.x, o.y, o.z, o.angle, o.sx, o.sy, o.sz};
       int rh = 25;
       for (U i = 0; i < 7; i++) {
@@ -455,7 +454,8 @@ static void paintEditor(H target, int w, int h) {
             play ? (paused ? L" | Paused" : L" | Physics 60 Hz") : L" | Edit");
   strAppend(info, dirty ? L" | Unsaved" : L" | Ready");
   label(d, {9, h - 22, w - 160, 22}, info, muted);
-  label(d, {w - 148, h - 22, 140, 22}, L"GDI  /  Windows x64", accent);
+  label(d, {w - 148, h - 22, 140, 22},
+        depthUsed ? L"CPU depth  /  x64" : L"GDI  /  Windows x64", accent);
   if (font)
     SelectObject(d, font);
   if (old) {
@@ -579,22 +579,7 @@ static void uiAction(U id) {
 static void selectAt(int x, int y) {
   Region v = uiLayout.view;
   Camera c = makeCamera(v.w, v.h, yaw, pitch, zoom, panx, panz);
-  float best = 1e20f;
-  U found = scene.count;
-  for (U i = 0; i < scene.count; i++) {
-    Object &o = scene.obj[i];
-    Vec p = cameraPoint(c, {o.x, o.y, o.z});
-    Screen q;
-    if (!project(c, p, q))
-      continue;
-    float dx = x - v.x - q.x, dy = y - v.y - q.y,
-          rr = bounded(c.focal * (o.sx + o.sy + o.sz) / 6 / p.z, 12, 100);
-    float dist = dx * dx + dy * dy;
-    if (dist <= rr * rr && dist < best) {
-      best = dist;
-      found = i;
-    }
-  }
+  U found = pickMesh(scene, assets, c, float(x - v.x), float(y - v.y));
   if (found < scene.count) {
     scene.selected = found;
     scrollIndex = (int)found;

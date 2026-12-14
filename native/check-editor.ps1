@@ -10,6 +10,17 @@ public class WorkspaceTest {
   [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
   [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr h,IntPtr prev,string cls,string text);
   [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,string s);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,System.Text.StringBuilder s);
+  public static string Describe(IntPtr h) {
+    var info=new System.Text.StringBuilder(512);
+    SendMessage(h,13,(IntPtr)512,info);
+    string result=info.ToString();
+    IntPtr child=IntPtr.Zero;
+    while ((child=FindWindowEx(h,child,"Static",null))!=IntPtr.Zero) {
+      SendMessage(child,13,(IntPtr)512,info);result+=" "+info.ToString();
+    }
+    return result;
+  }
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int mode);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int height,bool repaint);
@@ -22,6 +33,7 @@ function Invoke-EditorCommand([int]$id) {
   Start-Sleep -Milliseconds 450
 }
 function Invoke-SceneDialog([int]$id,[string]$path) {
+  Write-Host "File command $id $path"
   Invoke-EditorCommand $id
   for ($i=0;$i -lt 40;$i++){
     $popup=[WorkspaceTest]::GetLastActivePopup($window)
@@ -38,10 +50,16 @@ function Invoke-SceneDialog([int]$id,[string]$path) {
     Start-Sleep -Milliseconds 200
   }
   if (!$field) { throw "No file field found for command $id" }
+  Start-Sleep -Milliseconds 650
   [void][WorkspaceTest]::SendMessage($field,12,[IntPtr]::Zero,$path)
   [void][EditorTest]::PostMessageW($popup,273,[IntPtr]1,[IntPtr]::Zero)
-  Start-Sleep 1
-  if ([WorkspaceTest]::GetLastActivePopup($window) -ne $window) {throw "File operation $id failed"}
+  for ($wait=0;$wait -lt 50;$wait++) {
+    Start-Sleep -Milliseconds 200
+    if ([WorkspaceTest]::GetLastActivePopup($window) -eq $window) {return}
+  }
+  Get-Content (Join-Path $env:TEMP 'BIG_ENGINE_V8_6_1.log') | Select-Object -Last 10
+  Write-Host ([WorkspaceTest]::Describe([WorkspaceTest]::GetLastActivePopup($window)))
+  throw "File operation $id failed"
 }
 function Save-EditorCapture([string]$name) {
   $r=New-Object 'int[]' 4

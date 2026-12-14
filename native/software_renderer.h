@@ -1,5 +1,7 @@
 #pragma once
+#include "depth.h"
 struct Face {
+  RasterPoint screen[6];
   Point p[6];
   int n;
   float z;
@@ -37,6 +39,10 @@ static void addFace(const Camera &c, const Vec *p, int n, D color,
     if (!project(c, clipped[j], q))
       return;
     f.p[j] = {q.x, q.y};
+    float iz = 1 / clipped[j].z;
+    float x = c.halfW + c.focal * clipped[j].x * iz;
+    float y = c.halfH - c.focal * clipped[j].y * iz;
+    f.screen[j] = {bounded(x, -30000, 30000), bounded(y, -30000, 30000), iz};
     f.z += clipped[j].z;
   }
   f.z /= cnt;
@@ -67,57 +73,16 @@ static void shadow(H h, const Camera &c, const Object &o, Light l) {
   Polygon(h, p, n);
 }
 
+#include "geometry.h"
 static void submit(const Camera &c, const Object &o, Light sun, bool sel) {
-  if (o.kind >= 2) {
-    const auto &m = assets.meshes[o.kind - 2];
-    for (U i = 0; i < m.triangles; i++) {
-      Vec a[3], world[3];
-      for (int j = 0; j < 3; j++) {
-        world[j] = objectPoint(o, m.points[m.faces[i].index[j]]);
-        a[j] = cameraPoint(c, world[j]);
-      }
-      Vec col = faceLight(o, world, 3, sun);
-      addFace(c, a, 3, rgb(col.x, col.y, col.z), sel);
-    }
-    return;
-  }
-  Vec v[8];
-  if (o.kind == 0) {
-    const Vec box[8] = {{-.5f, -.5f, -.5f}, {.5f, -.5f, -.5f}, {.5f, .5f, -.5f},
-                        {-.5f, .5f, -.5f},  {-.5f, -.5f, .5f}, {.5f, -.5f, .5f},
-                        {.5f, .5f, .5f},    {-.5f, .5f, .5f}};
-    const int idx[6][4] = {{0, 1, 2, 3}, {4, 7, 6, 5}, {0, 4, 5, 1},
-                           {3, 2, 6, 7}, {0, 3, 7, 4}, {1, 5, 6, 2}};
-    for (int j = 0; j < 8; j++)
-      v[j] = objectPoint(o, box[j]);
-    for (int j = 0; j < 6; j++) {
-      Vec a[4], world[4];
-      for (int k = 0; k < 4; k++) {
-        world[k] = v[idx[j][k]];
-        a[k] = cameraPoint(c, world[k]);
-      }
-      Vec color = faceLight(o, world, 4, sun);
-      addFace(c, a, 4, rgb(color.x, color.y, color.z), sel);
-    }
-  } else {
-    const Vec dia[6] = {{.5f, 0, 0},  {0, 0, .5f}, {-.5f, 0, 0},
-                        {0, 0, -.5f}, {0, .5f, 0}, {0, -.5f, 0}};
-    for (int j = 0; j < 6; j++)
-      v[j] = objectPoint(o, dia[j]);
-    for (int j = 0; j < 4; j++) {
-      Vec a[3] = {v[4], v[j], v[(j + 1) % 4]},
-          b[3] = {v[5], v[(j + 1) % 4], v[j]};
-      Vec ca = faceLight(o, a, 3, sun), cb = faceLight(o, b, 3, sun);
-      for (int k = 0; k < 3; k++) {
-        a[k] = cameraPoint(c, a[k]);
-        b[k] = cameraPoint(c, b[k]);
-      }
-      addFace(c, a, 3, rgb(ca.x, ca.y, ca.z), sel);
-      addFace(c, b, 3, rgb(cb.x, cb.y, cb.z), sel);
-    }
-  }
+  visitFaces(o, assets, [&](const Vec *world, int count) {
+    Vec camera[4];
+    for (int i = 0; i < count; ++i)
+      camera[i] = cameraPoint(c, world[i]);
+    Vec col = faceLight(o, world, count, sun);
+    addFace(c, camera, count, rgb(col.x, col.y, col.z), sel);
+  });
 }
-
 static void flushFaces(H hdc, bool wireMode) {
   // Stable back-to-front merge sort. Only move indices.
   static int indices[MeshBudget + 1024], scratch[MeshBudget + 1024];
@@ -154,16 +119,23 @@ static void flushFaces(H hdc, bool wireMode) {
     Polygon(hdc, f.p, f.n);
   }
 }
+#include "depth_gdi.h"
 static unsigned visibleFaces = 0;
 static void draw(H target, int w, int h) {
   if (!ready || w < 1 || h < 1)
     return;
-  H hdc = target;
+  H hdc = !wireMode && surface.resize(target, w, h) ? surface.dc : target;
   H oldBrush = SelectObject(hdc, GetStockObject(18)),
     oldPen = SelectObject(hdc, GetStockObject(19));
   Rect rect = {0, 0, w, h};
-  SetDCBrushColor(hdc, rgb(.11f, .15f, .20f));
-  FillRect(hdc, &rect, GetStockObject(18));
+  for (int i = 0; i < 64; i++) {
+    float t = i / 63.f;
+    SetDCBrushColor(hdc,
+                    rgb(.095f + t * .17f, .12f + t * .17f, .24f + t * .16f));
+    rect.top = i * h / 64;
+    rect.bottom = (i + 1) * h / 64;
+    FillRect(hdc, &rect, GetStockObject(18));
+  }
   Camera c = makeCamera(w, h, yaw, pitch, zoom, panx, panz);
   Light sun = lightPreset(lightMode);
   if (showGrid && (!play || game.active))
@@ -185,7 +157,11 @@ static void draw(H target, int w, int h) {
     submit(c, o, sun, sel);
   }
   visibleFaces = faceCount;
-  flushFaces(hdc, wireMode);
+  depthUsed = hdc != target && surface.render();
+  if (!depthUsed)
+    flushFaces(hdc, wireMode);
+  if (hdc != target)
+    BitBlt(target, 0, 0, w, h, hdc, 0, 0, 0x00CC0020);
   if (oldBrush)
     SelectObject(hdc, oldBrush);
   if (oldPen)
