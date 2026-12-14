@@ -46,7 +46,7 @@ script = (root/'native/update.ps1').read_text()
 version = (root/'native/version.txt').read_text().strip()
 require(re.fullmatch(r'[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}', version), 'Bad version')
 require("$current=[version]'"+version+"'" in script and 'V'+version in (root/'native/main.cpp').read_text(), 'Version mismatch')
-require("$root='https://raw.githubusercontent.com/adamboukouri15-oss/BIG-ENGINE/main/'" in script
+require("$root='https://raw.githubusercontent.com/adamboukouri15-oss/NOVA-ENGINE/main/'" in script
         and "$root+'native-latest.json?check='" in script, 'Feed changed')
 require(data.count(script.encode('utf-16-le')) == 1, 'Embedded updater differs')
 print(hashlib.sha256(data).hexdigest(), path.name, sep='  ')

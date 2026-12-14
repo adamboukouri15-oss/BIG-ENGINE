@@ -8,4 +8,4 @@ Native Windows x64 editor and Crystal Quest development branch.
 
 The development branch keeps the public version identifier for Update Center compatibility. Do not use the old file name as proof of an official release.
 
-NOVA ENGINE is the new display brand of BIG ENGINE. The existing repository URL, native update feed, legacy manifest product/file identifiers, .bign project format and historical binaries are retained for compatibility. The original icon is retained. This is an unsigned development candidate, not a public release.
+NOVA ENGINE is the new display brand of BIG ENGINE. The renamed repository and native update feed use NOVA-ENGINE. Legacy manifest product/file identifiers, .bign project format and historical binaries are retained for compatibility. Older installed editors still contain the previous raw URL; that URL must be tested independently, because GitHub repository-page redirects do not prove raw feed compatibility. The original icon is retained. This is an unsigned development candidate, not a public release.

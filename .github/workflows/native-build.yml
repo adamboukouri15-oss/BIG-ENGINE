@@ -1,4 +1,4 @@
-name: BIG ENGINE Native build
+name: NOVA ENGINE Native build
 on:
   workflow_dispatch:
   push:

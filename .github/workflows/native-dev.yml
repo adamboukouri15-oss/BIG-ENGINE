@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
+      - name: Check canonical update feed and legacy URL
+        run: python3 security/check_feed.py
       - run: sudo apt-get update && sudo apt-get install -y clang lld g++
       - id: build
         working-directory: native

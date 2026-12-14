@@ -22,7 +22,7 @@ jobs:
           python3 build.py
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api repos/adamboukouri15-oss/BIG-ENGINE/actions/artifacts/16699266911/zip > native-dev.zip
+        run: gh api repos/adamboukouri15-oss/NOVA-ENGINE/actions/artifacts/16699266911/zip > native-dev.zip
       - run: |
           echo '58c5b51e09e7bf38e88debe2ccd9856b24eca0043ab5a64eba05df17ba7e783b  native-dev.zip' | sha256sum -c -
           python3 - <<'PY'
@@ -50,11 +50,11 @@ jobs:
           set -eu
           for id in 16699475215 16699191887 16699266911; do
             mkdir "$id"
-            gh api "repos/adamboukouri15-oss/BIG-ENGINE/actions/artifacts/$id/zip" > "$id/native-dev.zip"
+            gh api "repos/adamboukouri15-oss/NOVA-ENGINE/actions/artifacts/$id/zip" > "$id/native-dev.zip"
             grep "  $id/native-dev.zip$" security/reported.sha256 | sha256sum -c -
           done
           mkdir 16699851479
-          gh api repos/adamboukouri15-oss/BIG-ENGINE/actions/artifacts/16699851479/zip > 16699851479/unsigned-candidate-5e13f6f85599ed6bd8255acb45d746145856fe18.zip
+          gh api repos/adamboukouri15-oss/NOVA-ENGINE/actions/artifacts/16699851479/zip > 16699851479/unsigned-candidate-5e13f6f85599ed6bd8255acb45d746145856fe18.zip
           grep -v 'Editor.exe$' security/candidate.sha256 | sha256sum -c -
       - shell: pwsh
         run: |

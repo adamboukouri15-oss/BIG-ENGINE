@@ -31,4 +31,4 @@ This branch replaces the automatic publish-on-version-bump step with read-only c
 
 See [the release security review](security/REVIEW.md) for the promotion criteria and checksum files. A signed final executable will have different bytes. Never copy a candidate checksum into the production manifest.
 
-The native feed remains https://raw.githubusercontent.com/adamboukouri15-oss/BIG-ENGINE/main/native-latest.json . The web editor uses `latest.json`.
+The canonical native feed is now https://raw.githubusercontent.com/adamboukouri15-oss/NOVA-ENGINE/main/native-latest.json . The web editor uses `latest.json`.

@@ -30,13 +30,13 @@ This increment does not implement arbitrary panel docking, multi-selection, glTF
 
 ## Validation notes
 
-The [gameplay baseline](https://github.com/adamboukouri15-oss/BIG-ENGINE/actions/runs/49291767707) was successful. The first two workspace runs passed compilation and Defender. Their window automation left Save As open. The client captures also revealed painter-order problems over the road. The next iteration added reciprocal depth testing, a shared triangle visitor and nearest-surface picking. The dialog harness now locates the visible file edit and posts a click to the actual dialog button.
+The [gameplay baseline](https://github.com/adamboukouri15-oss/NOVA-ENGINE/actions/runs/49291767707) was successful. The first two workspace runs passed compilation and Defender. Their window automation left Save As open. The client captures also revealed painter-order problems over the road. The next iteration added reciprocal depth testing, a shared triangle visitor and nearest-surface picking. The dialog harness now locates the visible file edit and posts a click to the actual dialog button.
 
 On Linux, GCC with AddressSanitizer and UndefinedBehaviorSanitizer passed 14 test executables. A separate local stress run with 50,000 seeded byte mutations of a short OBJ accepted 4,627 inputs, all of which passed mesh validation. Independent vertex and face limit tests rejected oversized inputs. The local software benchmark parsed the small depot 10,000 times in 7.81 ms and completed 2,000 district ray queries in 87.26 ms with GCC -O2. These are single host observations for in-memory operations.
 
 ### Verified Windows run
 
-[Run 49296031316](https://github.com/adamboukouri15-oss/BIG-ENGINE/actions/runs/49296031316) tested commit `33306a79de441a56de5f91e65dd7da5a0d1d9ded`. The [temporary editor captures](https://github.com/adamboukouri15-oss/BIG-ENGINE/actions/runs/49296031316/artifacts/16755271793) show the actual Win32 client. They are test evidence only. No reference image is used in the application.
+[Run 49296031316](https://github.com/adamboukouri15-oss/NOVA-ENGINE/actions/runs/49296031316) tested commit `33306a79de441a56de5f91e65dd7da5a0d1d9ded`. The [temporary editor captures](https://github.com/adamboukouri15-oss/NOVA-ENGINE/actions/runs/49296031316/artifacts/16755271793) show the actual Win32 client. They are test evidence only. No reference image is used in the application.
 
 - All 14 C++ programs, the updater self-test, executable structure checks and two identical builds passed. The CI Windows GUI EXE was 355,328 bytes. SHA-256 was `a2ff57bfd8d8f39c57f68f2c59a6edd740cc5677516cee678b8fa213efde2f17`. The independent archive, source commit and executable digest checks matched. This hash applies only to the unsigned CI binary.
 - Defender on Windows Server 2025 explicitly reported no threats with definitions 1.465.89.0. This does not establish Chrome clearance or publisher authenticity. The earlier dangerous-download report remains open.
@@ -45,4 +45,4 @@ On Linux, GCC with AddressSanitizer and UndefinedBehaviorSanitizer passed 14 tes
 
 ### Change index
 
-The [complete branch comparison](https://github.com/adamboukouri15-oss/BIG-ENGINE/compare/031052beb0a6682739f0b374424ae8282eec5f89...33306a79de441a56de5f91e65dd7da5a0d1d9ded) lists the source, build and test changes. The first editor commit extracted panels, added mesh import/storage and diagnostics. The second shared geometry between selection and rendering and introduced CPU depth testing. The third expanded the sample and fixed Save As automation. The gameplay source, public update manifest, updater script and existing binaries are unchanged.
+The [complete branch comparison](https://github.com/adamboukouri15-oss/NOVA-ENGINE/compare/031052beb0a6682739f0b374424ae8282eec5f89...33306a79de441a56de5f91e65dd7da5a0d1d9ded) lists the source, build and test changes. The first editor commit extracted panels, added mesh import/storage and diagnostics. The second shared geometry between selection and rendering and introduced CPU depth testing. The third expanded the sample and fixed Save As automation. The gameplay source, public update manifest, updater script and existing binaries are unchanged.
