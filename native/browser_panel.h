@@ -31,6 +31,28 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   top += 38;
   if(contentTab==5){
     label(d,{10,top,r.w-20,20},importedVisible?(importedSkin.vertices?L"Imported glTF / weighted mesh":L"Imported glTF rig / bone preview"):L"Humanoid demo rig / 15 parent-linked bones",muted);
+    if(importedVisible){
+      if(end-top>=49){
+        int bw=(r.w-24)/4;
+        button(d,{10,top+24,bw-3,24},L"Import rig",161,!play);
+        button(d,{10+bw,top+24,bw-3,24},L"Preview",162,!play);
+        button(d,{10+bw*2,top+24,bw-3,24},L"Stop",163,importedPreview);
+        button(d,{10+bw*3,top+24,bw-3,24},L"Hide",164,!play);
+      }
+      if(end-top>=78){
+        int bw=(r.w-24)/4;bool change=importedClips.count>1&&(!play||(importedPreview&&!importedClips.blending()));
+        button(d,{10,top+52,bw-3,24},L"Previous",166,change);
+        button(d,{10+bw,top+52,bw-3,24},L"Next",165,change);
+        wchar_t info[48]=L"Clip ",n[16];
+        uintText(n,importedClips.active+1);strAppend(info,n);strAppend(info,L" / ");
+        uintText(n,importedClips.count);strAppend(info,n);
+        label(d,{10+2*bw,top+52,2*bw-3,24},info,accent);
+      }
+      if(end-top>=106){
+        label(d,{10,top+80,r.w-20,20},importedClips.blending()?L"Crossfade in progress":L"Loop playback / 0.25 s crossfade",muted);
+      }
+      return;
+    }
     if(end-top>=49){
       int bw=(r.w-24)/4;
       button(d,{10,top+24,bw-3,24},L"Create rig",152,!play,rigVisible);

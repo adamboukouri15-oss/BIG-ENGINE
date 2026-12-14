@@ -107,10 +107,12 @@ function Save-EditorCapture([string]$name) {
 Invoke-SceneDialog 161 (Join-Path $env:RUNNER_TEMP 'nova-gltf/weighted.glb')
 Invoke-EditorCommand 162
 Start-Sleep 1
+Invoke-EditorCommand 165
+Start-Sleep -Milliseconds 600
 Save-EditorCapture 'imported-rig'
 Invoke-EditorCommand 163
 Invoke-EditorCommand 164
-foreach($marker in 'glTF skeleton animation imported','glTF weighted mesh imported','Imported skinned mesh submitted during preview','Imported rig preview started','Imported rig animation tick passed','Imported rig preview stopped'){
+foreach($marker in 'glTF skeleton animation imported','glTF weighted mesh imported','Imported skinned mesh submitted during preview','Imported rig preview started','Imported rig animation tick passed','Imported animation clip switched','Imported rig preview stopped'){
  if(!(Select-String -LiteralPath (Join-Path $env:TEMP $logName) -SimpleMatch $marker -Quiet)){throw "Missing rig trace: $marker"}
 }
 Invoke-EditorCommand 67

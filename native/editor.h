@@ -151,7 +151,7 @@ static void paintGizmo(H d) {
 static void paintImportedRig(H d){
  if(!importedVisible||game.active)return;
  RigJoint joints[novaGltf::ImportedRig::maxBones];
- if(!importedRig.evaluate(importedTime,joints,novaGltf::ImportedRig::maxBones))return;
+ if(!importedClips.evaluate(joints,novaGltf::ImportedRig::maxBones))return;
  auto v=uiLayout.view;Camera c=makeCamera(v.w,v.h,yaw,pitch,zoom,panx,panz);
  H pen=SelectObject(d,GetStockObject(19));
  for(unsigned i=0;i<importedRig.bones;i++){

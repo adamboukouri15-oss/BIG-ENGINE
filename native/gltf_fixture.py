@@ -41,6 +41,7 @@ rigdoc["nodes"].append({"mesh":0,"skin":0})
 rigdoc["scenes"][0]["nodes"].append(2)
 rigdoc["skins"][0]["inverseBindMatrices"]=6
 rigdoc["meshes"]=[{"primitives":[{"attributes":{"POSITION":3,"JOINTS_0":4,"WEIGHTS_0":5},"indices":7}]}]
+rigdoc["animations"].append({"name":"Rotate only","samplers":[{"input":0,"output":2}],"channels":[{"sampler":0,"target":{"node":0,"path":"rotation"}}]})
 j=json.dumps(rigdoc,separators=(',',':')).encode()
 j+=b' '*(-len(j)%4)
 p=weighted+b'\0'*(-len(weighted)%4)

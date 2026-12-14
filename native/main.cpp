@@ -10,9 +10,10 @@
 #include "gltf_rig.h"
 #include "gltf_skin.h"
 static novaGltf::ImportedSkin importedSkin,skinScratch;
-static novaGltf::ImportedRig importedRig,rigScratch;
+static novaGltf::ImportedClips importedClips,clipScratch;
+static auto& importedRig=importedClips.clip[0];
+static auto& rigScratch=clipScratch.clip[0];
 static bool importedVisible=false,importedPreview=false;
-static float importedTime=0;
 static MotionController locomotion;
 static Skeleton demoRig;
 static DemoSkin demoSkin;
@@ -422,7 +423,7 @@ static void toggle() {
 #endif
     scene = saved;
     play = false;
-    animationPreview=false;rigPreview=false;importedPreview=false;importedTime=0;demoRig.rest();
+    animationPreview=false;rigPreview=false;importedPreview=false;importedClips.reset();demoRig.rest();
     simulationClock.reset();
   }
   status();
@@ -475,12 +476,23 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id==165||id==166){
+    if(!importedVisible||!importedClips.count||(play&&!importedPreview))return;
+    unsigned n=importedClips.count;
+    unsigned next=(importedClips.active+(id==165?1:n-1))%n;
+    if(importedClips.select(next,importedPreview&&play)){
+      lastAction=L"Imported animation clip selected";
+      trace("Imported animation clip switched\r\n");
+      InvalidateRect(wnd,nullptr,0);
+    }
+    return;
+  }
   if(id>=161&&id<=164){
     if(id==163){if(importedPreview&&play){toggle();trace("Imported rig preview stopped\r\n");}return;}
     if(play)return;
-    if(id==161){if(importRigDialog()){importedVisible=true;rigVisible=false;skinVisible=false;importedTime=0;lastAction=L"glTF skeleton and animation imported";}}
-    else if(id==162&&importedVisible){importedTime=0;importedPreview=true;toggle();if(play)trace("Imported rig preview started\r\n");}
-    else if(id==164){importedVisible=false;importedTime=0;}
+    if(id==161){if(importRigDialog()){importedVisible=true;rigVisible=false;skinVisible=false;importedClips.reset();lastAction=L"glTF skeleton and animation imported";}}
+    else if(id==162&&importedVisible){importedClips.reset();importedPreview=true;toggle();if(play)trace("Imported rig preview started\r\n");}
+    else if(id==164){importedVisible=false;importedClips.reset();}
     InvalidateRect(wnd,nullptr,0);return;
   }
   if(id>=158&&id<=160){
@@ -784,7 +796,7 @@ static L proc(H h, U m, W w, L l) {
       lastTick = now;
       if(importedPreview){
         unsigned ticks=simulationClock.advance(elapsed);
-        if(ticks){importedTime+=ticks/60.f;while(importedTime>importedRig.duration)importedTime-=importedRig.duration;
+        if(ticks){importedClips.advance(ticks/60.f);
           static bool logged=false;if(!logged){trace("Imported rig animation tick passed\r\n");logged=true;}}
       }else if(rigPreview){
         unsigned ticks=simulationClock.advance(elapsed);
@@ -1373,6 +1385,8 @@ extern "C" void entry() {
   AppendMenuW(anim,0,162,L"Preview imported rig");
   AppendMenuW(anim,0,163,L"Stop imported rig");
   AppendMenuW(anim,0,164,L"Hide imported rig");
+  AppendMenuW(anim,0,165,L"Next imported clip");
+  AppendMenuW(anim,0,166,L"Previous imported clip");
   AppendMenuW(menu,0x10,(W)anim,L"Animation");
   AppendMenuW(menu, 0, 2, L"Play / Stop\tP");
   AppendMenuW(menu, 0, 65, L"Game Demo - Crystal Quest");

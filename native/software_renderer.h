@@ -115,7 +115,7 @@ static void submitImportedSkin(const Camera& c,Light sun){
  if(!importedVisible||game.active||!importedSkin.vertices)return;
  static RigJoint posed[novaGltf::ImportedRig::maxBones];
  static Vec world[MaxVertices];
- if(!importedRig.evaluate(importedTime,posed,novaGltf::ImportedRig::maxBones)||!importedSkin.deform(posed,importedRig.bones,world,MaxVertices))return;
+ if(!importedClips.evaluate(posed,novaGltf::ImportedRig::maxBones)||!importedSkin.deform(posed,importedRig.bones,world,MaxVertices))return;
  Object tint={panx,1.08f,panz,1,1,1,.45f,.82f,.65f,0,0,0,0,1};
  int before=faceCount;
  for(unsigned i=0;i<importedSkin.triangles;i++){
