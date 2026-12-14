@@ -1,5 +1,6 @@
 #pragma once
 #include "depth.h"
+#include "material_pbr.h"
 struct Face {
   RasterPoint screen[6];
   Point p[6];
@@ -7,6 +8,7 @@ struct Face {
   float z;
   D color;
   bool selected;
+  Vec world[6], normal, albedo;
 };
 static Face faces[(128 * 8 + MeshBudget)];
 static int faceCount;
@@ -24,7 +26,7 @@ static void line(H h, const Camera &c, Vec a, Vec b, D color) {
   LineTo(h, r.x, r.y);
 }
 static void addFace(const Camera &c, const Vec *p, int n, D color,
-                    bool selected) {
+                    bool selected, Vec normal, Vec albedo) {
   Vec clipped[6];
   int cnt = clipPolygon(p, n, clipped);
   if (cnt < 3 || faceCount >= (128 * 8 + MeshBudget))
@@ -34,6 +36,8 @@ static void addFace(const Camera &c, const Vec *p, int n, D color,
   f.z = 0;
   f.color = color;
   f.selected = selected;
+  f.normal = normal;
+  f.albedo = albedo;
   for (int j = 0; j < cnt; j++) {
     Screen q;
     if (!project(c, clipped[j], q))
@@ -43,6 +47,7 @@ static void addFace(const Camera &c, const Vec *p, int n, D color,
     float x = c.halfW + c.focal * clipped[j].x * iz;
     float y = c.halfH - c.focal * clipped[j].y * iz;
     f.screen[j] = {bounded(x, -30000, 30000), bounded(y, -30000, 30000), iz};
+    f.world[j] = inverseCamera(c, clipped[j]);
     f.z += clipped[j].z;
   }
   f.z /= cnt;
@@ -80,7 +85,11 @@ static void submit(const Camera &c, const Object &o, Light sun, bool sel) {
     for (int i = 0; i < count; ++i)
       camera[i] = cameraPoint(c, world[i]);
     Vec col = faceLight(o, world, count, sun);
-    addFace(c, camera, count, rgb(col.x, col.y, col.z), sel);
+    Vec normal = unit3(cross3(sub3(world[1],world[0]),sub3(world[2],world[0])));
+    Vec center = {};
+    for(int k=0;k<count;k++){center.x+=world[k].x/count;center.y+=world[k].y/count;center.z+=world[k].z/count;}
+    if(dot3(normal,sub3(center,{o.x,o.y,o.z}))<0)normal={-normal.x,-normal.y,-normal.z};
+    addFace(c, camera, count, rgb(col.x, col.y, col.z), sel, normal, {o.r,o.g,o.b});
   });
 }
 static void flushFaces(H hdc, bool wireMode) {
@@ -158,7 +167,7 @@ static void draw(H target, int w, int h) {
     submit(c, o, sun, sel);
   }
   visibleFaces = faceCount;
-  gpuUsed = hdc != target && gpuMode && novaGpu::backend.render(surface,gpuMode);
+  gpuUsed = hdc != target && gpuMode && novaGpu::backend.render(surface,gpuMode,c,sun,materialMode);
   depthUsed = !gpuUsed && hdc != target && surface.render();
   if (!depthUsed && !gpuUsed)
     flushFaces(hdc, wireMode);

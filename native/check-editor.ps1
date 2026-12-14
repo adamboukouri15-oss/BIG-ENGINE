@@ -119,6 +119,15 @@ Start-Sleep 2
 Save-EditorCapture 'd3d11-warp'
 $log=Join-Path $env:TEMP 'NOVA_ENGINE_V8_6_1.log'
 if (!(Select-String -LiteralPath $log -SimpleMatch 'D3D11 WARP rendered pixels' -Quiet)) {throw 'D3D11 WARP did not draw geometry'}
+Invoke-EditorCommand 78
+Start-Sleep 2
+Save-EditorCapture 'pbr-metal'
+if (!(Select-String -LiteralPath $log -SimpleMatch 'D3D11 PBR material rendered pixels' -Quiet)) {throw 'PBR material did not draw'}
+Invoke-EditorCommand 79
+Start-Sleep 2
+Save-EditorCapture 'pbr-textured'
+if (!(Select-String -LiteralPath $log -SimpleMatch 'D3D11 PBR texture rendered pixels' -Quiet)) {throw 'PBR texture did not draw'}
+Invoke-EditorCommand 76
 Invoke-EditorCommand 74
 Start-Sleep 2
 Save-EditorCapture 'd3d11-hardware-or-fallback'

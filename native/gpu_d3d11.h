@@ -10,29 +10,72 @@ struct RasterDesc{U fill,cull;B front;int bias;float clamp,slope;B depth,scissor
 struct Element{const char* name;U index,format,slot,offset,classification,step;};
 struct Viewport{float x,y,w,h,nearDepth,farDepth;};
 struct Mapping{void* data;U row,depth;};
-struct Vertex{float x,y,z,r,g,b,a;};
+struct Vertex{float x,y,z,w,r,g,b,a,nx,ny,nz,wx,wy,wz,fr,fg,fb;};
+struct Constants{float eye[4],light[4],tint[4],params[4];};
+struct Subresource{const void* data;U row,slice;};
+struct SamplerDesc{U filter,u,v,w;float bias;U anisotropy,comparison;float border[4],minLod,maxLod;};
+static_assert(sizeof(Constants)==64&&sizeof(SamplerDesc)==52&&sizeof(Subresource)==16);
 static_assert(sizeof(BufferDesc)==24&&sizeof(TextureDesc)==44&&sizeof(RasterDesc)==40&&sizeof(Element)==32);
 static constexpr U capacity=(128*8+MeshBudget)*12;
 static Vertex vertices[capacity];
-static const char shader[]=
-"struct V { float3 p:POSITION; float4 c:COLOR; };"
-"struct O { float4 p:SV_POSITION; float4 c:COLOR; };"
-"O vs(V v){ O o; o.p=float4(v.p,1); o.c=v.c; return o; }"
-"float4 ps(O o):SV_TARGET {return o.c;}";
+static const char shader[]=R"HLSL(
+cbuffer Material : register(b0) {
+ float4 eye; float4 light; float4 tint; float4 params;
+};
+Texture2D albedoMap : register(t0);
+SamplerState albedoSampler : register(s0);
+struct V {float4 p:POSITION; float4 c:COLOR; float3 n:NORMAL; float3 world:TEXCOORD0; float3 flatColor:TEXCOORD1;};
+struct O {float4 p:SV_POSITION; float4 c:COLOR; float3 n:NORMAL; float3 world:TEXCOORD0; float3 flatColor:TEXCOORD1;};
+O vs(V v){O o;o.p=v.p;o.c=v.c;o.n=v.n;o.world=v.world;o.flatColor=v.flatColor;return o;}
+float3 safeUnit(float3 v){return v*rsqrt(max(dot(v,v),1e-10));}
+float4 ps(O o):SV_TARGET {
+ if(params.w<0.5) return float4(o.flatColor,1);
+ float3 N=safeUnit(o.n);
+ float3 viewDir=safeUnit(eye.xyz-o.world);
+ if(dot(N,viewDir)<0)N=-N;
+ float3 L=safeUnit(light.xyz), H=safeUnit(viewDir+L);
+ float NoL=saturate(dot(N,L)),NoV=max(saturate(dot(N,viewDir)),0.001);
+ float NoH=saturate(dot(N,H)),VoH=saturate(dot(viewDir,H));
+ float3 base=pow(saturate(o.c.rgb),2.2);
+ if(params.z>0.5){
+  float3 weights=abs(N);weights/=max(weights.x+weights.y+weights.z,.001);
+  float3 t=albedoMap.Sample(albedoSampler,o.world.zy*.5).rgb*weights.x
+   +albedoMap.Sample(albedoSampler,o.world.xz*.5).rgb*weights.y
+   +albedoMap.Sample(albedoSampler,o.world.xy*.5).rgb*weights.z;
+  base*=pow(saturate(t),2.2);
+ }
+ float metal=saturate(params.x),rough=max(.04,saturate(params.y));
+ float3 F0=lerp(float3(.04,.04,.04),base,metal);
+ float3 F=F0+(1-F0)*pow(1-VoH,5);
+ float a=rough*rough,a2=a*a;
+ float q=NoH*NoH*(a2-1)+1;
+ float D=a2/max(3.14159265*q*q,1e-6);
+ float k=(rough+1)*(rough+1)/8;
+ float G=NoV/(NoV*(1-k)+k)*NoL/max(NoL*(1-k)+k,.001);
+ float3 spec=D*G*F/max(4*NoV*NoL,.001);
+ float3 diffuse=(1-F)*(1-metal)*base/3.14159265;
+ float3 c=(diffuse+spec)*NoL*light.w*tint.rgb*3
+   +base*tint.w*(1-metal*.75)+F0*tint.w*.22;
+ c=c/(1+c);
+ c=pow(saturate(c),1.0/2.2);
+ if(o.c.a>.5)c=lerp(c,float3(.25,.48,1),.25);
+ return float4(c,1);
+}
+)HLSL";
 struct Backend{
- H runtime,compiler,device,context,vs,ps,layout,buffer,raster,rt,rtv,depth,dsv,readback;
- int width,height;unsigned mode;bool attempted,reported;
+ H runtime,compiler,device,context,vs,ps,layout,buffer,raster,rt,rtv,depth,dsv,readback,constants,texture,textureView,sampler;
+ int width,height;unsigned mode,reportedMaterial;bool attempted,reported;
  void targets(){
   if(context)method<void(*)(H,U,const H*,H)>(context,33)(context,0,nullptr,nullptr);
   drop(rtv);drop(dsv);drop(rt);drop(depth);drop(readback);width=height=0;
  }
  void release(){
-  targets();drop(buffer);drop(raster);drop(layout);drop(vs);drop(ps);drop(context);drop(device);
+  targets();drop(buffer);drop(raster);drop(layout);drop(vs);drop(ps);drop(constants);drop(textureView);drop(texture);drop(sampler);drop(context);drop(device);
   if(compiler)FreeLibrary(compiler);if(runtime)FreeLibrary(runtime);
-  compiler=runtime=nullptr;attempted=false;reported=false;
+  compiler=runtime=nullptr;attempted=false;reported=false;reportedMaterial=~0u;
  }
  bool init(unsigned requested){
-  if(attempted&&mode==requested)return device&&buffer&&layout&&raster&&vs&&ps;
+  if(attempted&&mode==requested)return device&&buffer&&layout&&raster&&vs&&ps&&constants&&textureView&&sampler;
   release();mode=requested;attempted=true;
   runtime=LoadLibraryExW(L"d3d11.dll",nullptr,0x800);
   compiler=LoadLibraryExW(L"d3dcompiler_47.dll",nullptr,0x800);
@@ -50,15 +93,23 @@ struct Backend{
   auto ptr=[](H b){return method<void*(*)(H)>(b,3)(b);};
   auto size=[](H b){return method<W(*)(H)>(b,4)(b);};
   using MakeShader=I(*)(H,const void*,W,H,H*);
-  Element elements[]={{"POSITION",0,6,0,0,0,0},{"COLOR",0,2,0,12,0,0}};
+  Element elements[]={{"POSITION",0,2,0,0,0,0},{"COLOR",0,2,0,16,0,0},{"NORMAL",0,6,0,32,0,0},{"TEXCOORD",0,6,0,44,0,0},{"TEXCOORD",1,6,0,56,0,0}};
   bool ok=method<MakeShader>(device,12)(device,ptr(v),size(v),nullptr,&vs)>=0
    &&method<MakeShader>(device,15)(device,ptr(p),size(p),nullptr,&ps)>=0
-   &&method<I(*)(H,const Element*,U,const void*,W,H*)>(device,11)(device,elements,2,ptr(v),size(v),&layout)>=0;
+   &&method<I(*)(H,const Element*,U,const void*,W,H*)>(device,11)(device,elements,5,ptr(v),size(v),&layout)>=0;
   drop(v);drop(p);if(!ok)return false;
   BufferDesc desc={capacity*sizeof(Vertex),2,1,0x10000,0,0};
   RasterDesc rd={3,1,0,0,0,0,1,0,0,0};
-  return method<I(*)(H,const BufferDesc*,const void*,H*)>(device,3)(device,&desc,nullptr,&buffer)>=0
-   &&method<I(*)(H,const RasterDesc*,H*)>(device,22)(device,&rd,&raster)>=0;
+  BufferDesc cb={sizeof(Constants),0,4,0,0,0};
+  if(method<I(*)(H,const BufferDesc*,const void*,H*)>(device,3)(device,&desc,nullptr,&buffer)<0
+   ||method<I(*)(H,const RasterDesc*,H*)>(device,22)(device,&rd,&raster)<0
+   ||method<I(*)(H,const BufferDesc*,const void*,H*)>(device,3)(device,&cb,nullptr,&constants)<0)return false;
+  static unsigned pixels[64*64];for(U y=0;y<64;y++)for(U x=0;x<64;x++)pixels[y*64+x]=materialTexel(x,y);
+  TextureDesc td={64,64,1,1,28,1,0,1,8,0,0};Subresource data={pixels,64*4,64*64*4};
+  SamplerDesc sd={0x15,1,1,1,0,1,1,{0,0,0,0},0,0};
+  return method<I(*)(H,const TextureDesc*,const void*,H*)>(device,5)(device,&td,&data,&texture)>=0
+   &&method<I(*)(H,H,const void*,H*)>(device,7)(device,texture,nullptr,&textureView)>=0
+   &&method<I(*)(H,const SamplerDesc*,H*)>(device,23)(device,&sd,&sampler)>=0;
  }
  bool resize(int w,int h){
   if(w==width&&h==height&&rtv&&dsv&&readback)return true;
@@ -72,7 +123,7 @@ struct Backend{
     ||method<I(*)(H,H,const void*,H*)>(device,10)(device,depth,nullptr,&dsv)<0){targets();return false;}
   width=w;height=h;return true;
  }
- bool render(ViewSurface &surface,unsigned requested){
+ bool render(ViewSurface &surface,unsigned requested,const Camera& camera,Light sun,unsigned material){
   if(!requested||!surface.pixels||!init(requested)||!resize(surface.width,surface.height)||!GdiFlush())return false;
   U count=0;
   for(int i=0;i<faceCount;i++){
@@ -81,7 +132,10 @@ struct Backend{
    for(int j=2;j<f.n;j++){
     if(count+3>capacity)return false;
     const int corners[3]={0,j-1,j};
-    for(int k:corners){auto p=f.screen[k];vertices[count++]={2*p.x/width-1,1-2*p.y/height,clamp01(1-.1f*p.iz),r,g,b,1};}
+    for(int k:corners){auto p=f.screen[k];float w=1/p.iz;auto wp=f.world[k];
+     vertices[count++]={(2*p.x/width-1)*w,(1-2*p.y/height)*w,clamp01(1-.1f*p.iz)*w,w,
+      f.albedo.x,f.albedo.y,f.albedo.z,f.selected?1.f:0.f,
+      f.normal.x,f.normal.y,f.normal.z,wp.x,wp.y,wp.z,r,g,b};}
    }
   }
   if(!count)return false;
@@ -89,6 +143,12 @@ struct Backend{
   auto unmap=method<void(*)(H,H,U)>(context,15);
   Mapping m={};if(map(context,buffer,0,4,0,&m)<0)return false;
   memcpy(m.data,vertices,W(count)*sizeof(Vertex));unmap(context,buffer,0);
+  auto cfg=materialPreset(material);auto eye=inverseCamera(camera,{0,0,0});
+  Constants cb={{eye.x,eye.y,eye.z,0},{sun.dir.x,sun.dir.y,sun.dir.z,sun.diffuse},{sun.tint.x,sun.tint.y,sun.tint.z,sun.ambient},{cfg.metallic,cfg.roughness,cfg.textured,cfg.pbr}};
+  method<void(*)(H,H,U,const void*,const void*,U,U)>(context,48)(context,constants,0,nullptr,&cb,0,0);
+  method<void(*)(H,U,U,const H*)>(context,16)(context,0,1,&constants);
+  method<void(*)(H,U,U,const H*)>(context,8)(context,0,1,&textureView);
+  method<void(*)(H,U,U,const H*)>(context,10)(context,0,1,&sampler);
   float clear[4]={0,0,0,0};Viewport viewport={0,0,float(width),float(height),0,1};
   method<void(*)(H,U,const H*,H)>(context,33)(context,1,&rtv,dsv);
   method<void(*)(H,H,const float*)>(context,50)(context,rtv,clear);
@@ -112,11 +172,16 @@ struct Backend{
   }
   unmap(context,readback,0);
   if(any&&!reported){trace(requested==2?"D3D11 WARP rendered pixels\r\n":"D3D11 hardware rendered pixels\r\n");reported=true;}
+  if(any&&material!=reportedMaterial){
+    if(cfg.pbr)trace(cfg.textured?"D3D11 PBR texture rendered pixels\r\n":"D3D11 PBR material rendered pixels\r\n");
+    reportedMaterial=material;
+  }
   return any;
  }
 };
 static Backend backend;
 }
+static unsigned materialMode=0;
 static unsigned gpuMode=0; // CPU default until hardware compatibility is verified.
 static bool gpuUsed=false;
 static P rendererName(){return gpuUsed?(gpuMode==2?L"D3D11 WARP":L"D3D11 hardware"):depthUsed?L"CPU depth":L"GDI software";}

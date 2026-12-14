@@ -527,6 +527,10 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id>=76&&id<=80){
+    materialMode=id-76;
+    InvalidateRect(wnd,nullptr,0);return;
+  }
   if(id>=73&&id<=75){
     novaGpu::backend.release();gpuMode=id-73;gpuUsed=false;
     InvalidateRect(wnd,nullptr,0);return;
@@ -1226,6 +1230,13 @@ extern "C" void entry() {
   AppendMenuW(graphics, 0, 30, L"Toggle ground shadows");
   AppendMenuW(graphics, 0, 31, L"Toggle edit grid");
   AppendMenuW(graphics, 0, 17, L"Material color");
+  H materials=CreatePopupMenu();
+  AppendMenuW(materials,0,76,L"Classic flat lighting");
+  AppendMenuW(materials,0,77,L"PBR matte");
+  AppendMenuW(materials,0,78,L"PBR polished metal");
+  AppendMenuW(materials,0,79,L"PBR checker texture");
+  AppendMenuW(materials,0,80,L"PBR rough textured metal");
+  AppendMenuW(graphics,0x10,(W)materials,L"Viewport material preview (D3D11)");
   AppendMenuW(menu, 0x10, (W)graphics, L"Graphics");
   H phys = CreatePopupMenu();
   AppendMenuW(phys, 0, 32, L"Gravity: Earth (9.81)");
