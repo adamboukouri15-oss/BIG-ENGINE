@@ -108,7 +108,7 @@ Save-EditorCapture 'district'
 $r=New-Object 'int[]' 4
 [void][WorkspaceTest]::GetClientRect($window,$r)
 if($r[2] -lt 1000 -or $r[3] -lt 680){throw 'Expected wide layout'}
-$center=[int][Math]::Floor($r[2]/2)-117
+$center=[Math]::Max(372,[int][Math]::Floor($r[2]/2)-117)
 function Click-Editor([int]$x,[int]$y){
   $xy=[IntPtr](($y -shl 16) -bor ($x -band 65535))
   if(![EditorTest]::PostMessageW($window,513,[IntPtr]1,$xy)){throw 'Editor click failed'}
