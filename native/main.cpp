@@ -3,6 +3,10 @@
 #include "editor_tools.h"
 #include "gameplay.h"
 #include "runtime.h"
+#include "animation.h"
+static AnimClip animationClip;
+static bool animationPreview=false;
+static unsigned animationTarget=0;
 #include "ui_layout.h"
 #ifdef NOVA_JOLT_EDITOR
 #include "jolt_editor_api.h"
@@ -400,12 +404,13 @@ static void toggle() {
     resetPhysics(physics, scene);
     play = true;
 #ifdef NOVA_JOLT_EDITOR
-    joltActive=startJolt();
+    joltActive=!animationPreview&&startJolt();
 #endif
     lastTick = GetTickCount64();
     simulationClock.reset();
     if (!SetTimer(wnd, 1, 33, nullptr)) {
       play = false;
+      animationPreview=false;
 #ifdef NOVA_JOLT_EDITOR
       stopJolt();
 #endif
@@ -420,6 +425,7 @@ static void toggle() {
 #endif
     scene = saved;
     play = false;
+    animationPreview=false;
     simulationClock.reset();
   }
   status();
@@ -560,6 +566,23 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id>=91&&id<=99){
+    if(id==99){if(animationPreview&&play){toggle();trace("Animation preview restored scene\r\n");}return;}
+    if(id==97){animationClip.loop=!animationClip.loop;InvalidateRect(wnd,nullptr,0);return;}
+    if(play)return;
+    if(id>=91&&id<=95){
+      if(scene.count&&animationClip.capture(id-91,scene.obj[scene.selected])){
+        lastAction=L"Animation key captured";trace("Animation key captured\r\n");
+      }
+    }else if(id==98){animationClip.clear();lastAction=L"Animation clip cleared";}
+    else if(id==96&&scene.count&&animationClip.ready()){
+      animationTarget=scene.selected;animationClip.frame=0;animationPreview=true;
+      toggle();
+      if(play){animationClip.sample(0,scene.obj[animationTarget]);trace("Animation preview started\r\n");}
+      else animationPreview=false;
+    }
+    InvalidateRect(wnd,nullptr,0);return;
+  }
 #ifdef NOVA_JOLT_EDITOR
   if(id==88||id==89){
     if(play)return;
@@ -811,7 +834,14 @@ static L proc(H h, U m, W w, L l) {
     if (w == 1 && play && !paused) {
       W now = GetTickCount64(), elapsed = now - lastTick;
       lastTick = now;
-      if (game.active) {
+      if(animationPreview){
+        unsigned ticks=simulationClock.advance(elapsed);
+        if(ticks&&animationTarget<scene.count){
+          animationClip.advance(ticks);animationClip.sample(animationClip.frame,scene.obj[animationTarget]);
+          static bool firstAnimationTick=true;
+          if(firstAnimationTick){trace("Animation preview tick passed\r\n");firstAnimationTick=false;}
+        }
+      } else if (game.active) {
         unsigned ticks = simulationClock.advance(elapsed);
         for (unsigned i = 0; i < ticks; i++)
           gameTick(game, scene, physics, gameInput);
@@ -1360,6 +1390,17 @@ extern "C" void entry() {
   AppendMenuW(phys, 0, 42, L"Play test: +Z impulse");
   AppendMenuW(phys, 0, 43, L"Play test: upward impulse");
   AppendMenuW(menu, 0x10, (W)phys, L"Physics");
+  H anim=CreatePopupMenu();
+  AppendMenuW(anim,0,91,L"Capture key 0.0 s");
+  AppendMenuW(anim,0,92,L"Capture key 0.5 s");
+  AppendMenuW(anim,0,93,L"Capture key 1.0 s");
+  AppendMenuW(anim,0,94,L"Capture key 1.5 s");
+  AppendMenuW(anim,0,95,L"Capture key 2.0 s");
+  AppendMenuW(anim,0,96,L"Preview clip");
+  AppendMenuW(anim,0,97,L"Toggle loop");
+  AppendMenuW(anim,0,99,L"Stop preview");
+  AppendMenuW(anim,0,98,L"Clear session clip");
+  AppendMenuW(menu,0x10,(W)anim,L"Animation");
   AppendMenuW(menu, 0, 2, L"Play / Stop\tP");
   AppendMenuW(menu, 0, 65, L"Game Demo - Crystal Quest");
   AppendMenuW(menu, 0, 18, L"Check for Updates");

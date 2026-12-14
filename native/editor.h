@@ -527,6 +527,7 @@ static void uiAction(U id) {
     InvalidateRect(wnd, nullptr, 0);
     return;
   }
+  if(id==90){contentTab=4;searchFocus=0;InvalidateRect(wnd,nullptr,0);return;}
   if (id == 70 || id == 71 || id == 72) {
     if (id == 70)
       contentTab = 3;

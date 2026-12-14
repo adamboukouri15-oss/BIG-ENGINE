@@ -19,6 +19,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   button(d, {128, top, 74, 25}, L"Meshes", 52, true, contentTab == 1);
   button(d, {205, top, 72, 25}, L"Console", 53, true, contentTab == 2);
   button(d, {280, top, 72, 25}, L"Profiler", 70, true, contentTab == 3);
+  if(r.w>=450)button(d,{355,top,92,25},L"Animation",90,!game.active,contentTab==4);
   if (r.w > 636 && contentTab < 2) {
     button(d, {r.w - 270, top, 104, 25}, L"+ Import mesh", 66, !play);
     button(d, {r.w - 160, top, 152, 25},
@@ -27,6 +28,26 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   }
   rectFill(d,{0,top+30,r.w,1},novaTheme::border);
   top += 38;
+  if(contentTab==4){
+    if(r.w<300||end-top<70)return;
+    label(d,{10,top,r.w-20,20},L"Transform clip / 2 seconds / session only",muted);
+    int kw=(r.w-24)/5;
+    P times[]={L"0.0 s",L"0.5 s",L"1.0 s",L"1.5 s",L"2.0 s"};
+    for(unsigned i=0;i<5;i++)button(d,{10+int(i)*kw,top+24,kw-3,25},times[i],91+i,!play&&scene.count,animationClip.has(i));
+    int y=top+53;
+    rectFill(d,{12,y,r.w-24,5},novaTheme::field);
+    if(animationPreview)rectFill(d,{12,y,(r.w-24)*int(animationClip.frame)/120,5},accent);
+    y+=11;
+    if(y+25<=end){
+      int bw=(r.w-24)/4;
+      button(d,{10,y,bw-3,24},L"Preview",96,!play&&scene.count&&animationClip.ready());
+      button(d,{10+bw,y,bw-3,24},L"Stop",99,animationPreview);
+      button(d,{10+2*bw,y,bw-3,24},L"Loop",97,!game.active,animationClip.loop);
+      button(d,{10+3*bw,y,bw-3,24},L"Clear",98,!play);
+      if(y+49<=end)label(d,{10,y+27,r.w-20,20},L"Move object, capture each pose, then Preview. Stop restores the scene.",text);
+    }
+    return;
+  }
   if (contentTab == 3) {
     button(d, {10, top, 135, 24}, L"Detect hardware", 68, !game.active);
     label(d, {155, top, r.w - 160, 24}, hardware, accent);

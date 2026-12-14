@@ -1,7 +1,7 @@
 name: Jolt editor integration checks
 on:
   push:
-    branches: ['dev/v9-jolt-editor']
+    branches: ['dev/v9-jolt-editor','dev/v9-animation']
     paths: ['native/**', '.github/workflows/jolt-editor.yml']
   workflow_dispatch:
   workflow_call:
@@ -32,7 +32,8 @@ jobs:
             [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h,uint m,IntPtr w,IntPtr l);
           }
           '@
-          $log=Join-Path $env:TEMP 'NOVA_ENGINE_V9_2_5.log'
+          $version=(Get-Content native/version.txt -Raw).Trim()
+          $log=Join-Path $env:TEMP ('NOVA_ENGINE_V'+$version.Replace('.','_')+'.log')
           if(Test-Path $log){Remove-Item -LiteralPath $log}
           $app=Start-Process (Resolve-Path jolt-build/Release/nova_jolt_editor.exe).Path -PassThru
           function Cmd([int]$id){
@@ -42,12 +43,13 @@ jobs:
           try {
             if(!$app.WaitForInputIdle(15000)){throw 'No editor loop'}
             Start-Sleep 3
+            Cmd 91;Cmd 93;Cmd 96;Start-Sleep 2;Cmd 99;Start-Sleep 1
             Cmd 88;Cmd 2;Start-Sleep 3
             Cmd 43;Start-Sleep 1;Cmd 2;Start-Sleep 1
             Cmd 89;Cmd 2;Start-Sleep 2;Cmd 2;Start-Sleep 1
             $app.Refresh()
             if(!$app.Responding -or $app.MainWindowTitle -notmatch ' EDIT '){throw 'Editor did not return to Edit'}
-            foreach($marker in 'Jolt selected','Jolt session started','Jolt editor simulation step passed','Jolt editor impulse accepted','Jolt session stopped','Native physics selected'){
+            foreach($marker in 'Animation key captured','Animation preview started','Animation preview tick passed','Animation preview restored scene','Jolt selected','Jolt session started','Jolt editor simulation step passed','Jolt editor impulse accepted','Jolt session stopped','Native physics selected'){
               if(!(Select-String -LiteralPath $log -SimpleMatch $marker -Quiet)){throw "Missing trace: $marker"}
             }
             if(Select-String -LiteralPath $log -SimpleMatch 'Jolt step failed' -Quiet){throw 'Jolt runtime failure'}
