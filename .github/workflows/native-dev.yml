@@ -80,6 +80,11 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
+      - name: Create glTF geometry test fixtures
+        shell: pwsh
+        run: |
+          python native/gltf_fixture.py "$env:RUNNER_TEMP/nova-gltf"
+          if ($LASTEXITCODE) {throw 'glTF fixture generation failed'}
       - name: Test native PNG and JPEG decoding
         shell: pwsh
         run: |
@@ -184,6 +189,7 @@ jobs:
             pbr-textured.png
             object-materials.png
             imported-texture.png
+            gltf-import.png
             profile.png
             quest.png
           retention-days: 5

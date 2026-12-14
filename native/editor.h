@@ -460,7 +460,7 @@ static void paintEditor(H target, int w, int h) {
     }
     if (o.kind >= 2 && y + 30 < a.right.y + a.right.h) {
       auto &mesh = assets.meshes[o.kind - 2];
-      wchar_t details[90] = L"OBJ    ";
+      wchar_t details[90] = L"MESH    ";
       uintText(n, mesh.vertices);
       strAppend(details, n);
       strAppend(details, L" vertices    ");

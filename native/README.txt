@@ -1,9 +1,9 @@
-NOVA ENGINE V9.0.4 DEV — Native Windows x64
+NOVA ENGINE V9.1.0 DEV — Native Windows x64
 
 Development candidate with D3D11 hardware/WARP rendering, CPU fallback,
-per-object PBR presets, BGM2 projects, OBJ import, texture preview (PNG/JPEG),
+per-object PBR presets, BGM2 projects, OBJ/GLB/embedded glTF geometry import, texture preview (PNG/JPEG),
 responsive native editor and Crystal Quest. External texture preview is
-session-only; GLB/FBX, animation, audio, scripting and standalone export
+session-only; full glTF scenes/materials, FBX, animation, audio, scripting and standalone export
 remain unfinished.
 
 Version identity is generated from version.txt for the EXE filename,

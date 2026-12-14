@@ -59,7 +59,7 @@ static void logPerf() {
   addMetric(L" first paint ms ", stats.firstMs);
   addMetric(L" working MiB ", stats.ram);
   if (hasImportTime)
-    addMetric(L" OBJ ms ", importMs);
+    addMetric(L" Mesh ms ", importMs);
   strAppend(line, L"\r\n");
   char narrow[192] = {};
   for (int i = 0; line[i]; i++)
@@ -105,7 +105,7 @@ static void assetCommand(U id) {
         return;
       importMs = stats.ms(lastImportTicks);
       hasImportTime = true;
-      lastAction = L"Imported OBJ   /   Geometry embedded on save";
+      lastAction = L"Imported mesh   /   Geometry embedded on save";
     } else if (id == 67) {
       if (!confirmDiscard())
         return;

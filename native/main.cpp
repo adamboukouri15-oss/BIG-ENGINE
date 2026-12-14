@@ -728,7 +728,7 @@ static L proc(H h, U m, W w, L l) {
     H pop = CreatePopupMenu();
     if (!pop)
       return 0;
-    AppendMenuW(pop, 0, 66, L"Import OBJ...");
+    AppendMenuW(pop, 0, 66, L"Import OBJ / GLB / glTF...");
     AppendMenuW(pop, 0, 6, L"Add cube");
     AppendMenuW(pop, 0, 7, L"Add diamond");
     if (scene.count) {
@@ -1224,7 +1224,7 @@ extern "C" void entry() {
   if (!RegisterClassW(&c))
     ExitProcess(1);
   H menu = CreateMenu(), f = CreatePopupMenu(), s = CreatePopupMenu();
-  AppendMenuW(f, 0, 66, L"Import OBJ...");
+  AppendMenuW(f, 0, 66, L"Import OBJ / GLB / glTF...");
   AppendMenuW(f, 0, 67, L"Harbor district");
   AppendMenuW(f, 0, 11, L"New empty scene");
   AppendMenuW(f, 0, 3, L"Demo scene");

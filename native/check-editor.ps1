@@ -171,6 +171,14 @@ Start-Sleep 2
 Save-EditorCapture 'object-materials'
 if (!(Select-String -LiteralPath $log -SimpleMatch 'D3D11 mixed object materials submitted and frame rendered' -Quiet)) {throw 'Mixed object materials not submitted'}
 Invoke-SceneDialog 5 $scenePath
+Invoke-SceneDialog 66 (Join-Path $env:RUNNER_TEMP 'nova-gltf/triangle.glb')
+Invoke-SceneDialog 66 (Join-Path $env:RUNNER_TEMP 'nova-gltf/triangle.gltf')
+$gltfScene=Join-Path $env:RUNNER_TEMP 'gltf-import.bign'
+Invoke-SceneDialog 4 $gltfScene
+if((Get-Item $gltfScene).Length -ne (6668+8+24640*4)){throw 'Expected four embedded mesh assets'}
+Invoke-SceneDialog 5 $gltfScene
+Save-EditorCapture 'gltf-import'
+if(@(Select-String -LiteralPath $log -SimpleMatch 'glTF geometry imported').Count -lt 2){throw 'glTF import markers missing'}
 Invoke-EditorCommand 74
 Start-Sleep 2
 Save-EditorCapture 'd3d11-hardware-or-fallback'

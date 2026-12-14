@@ -20,7 +20,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   button(d, {205, top, 72, 25}, L"Console", 53, true, contentTab == 2);
   button(d, {280, top, 72, 25}, L"Profiler", 70, true, contentTab == 3);
   if (r.w > 636 && contentTab < 2) {
-    button(d, {r.w - 270, top, 104, 25}, L"+ Import OBJ", 66, !play);
+    button(d, {r.w - 270, top, 104, 25}, L"+ Import mesh", 66, !play);
     button(d, {r.w - 160, top, 152, 25},
            *assetSearch ? assetSearch : L"Search assets...", 54, true,
            searchFocus == 2);
@@ -38,7 +38,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
            stats.ram ? stats.ram : -1, L" MiB", text);
     metric(d, 12, top + 56, col - 12, L"First paint   ", stats.firstMs, L" ms",
            text);
-    metric(d, 12 + col, top + 56, col - 12, L"OBJ load   ",
+    metric(d, 12 + col, top + 56, col - 12, L"Mesh load   ",
            hasImportTime ? importMs : -1, L" ms", text);
     wchar_t facesText[64] = L"Submitted faces   ", number[16];
     uintText(number, visibleFaces);
@@ -100,7 +100,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
   }
   if (!total)
     label(d, {left + 17, top, r.w - left - 24, 25},
-          contentTab ? L"Import an OBJ to populate this library."
+          contentTab ? L"Import a mesh to populate this library."
                      : L"No matching assets",
           muted);
   for (int i = 0; i < pageSize && U(assetPage * pageSize + i) < total; i++) {
@@ -132,7 +132,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
     int previewH=card.h-(tileH>100?44:27);
     preview(d,{card.x+6,card.y+6,card.w-12,previewH-6},o);
     label(d,{card.x+8,card.y+previewH,card.w-16,22},title,text);
-    if(tileH>100)label(d,{card.x+8,card.y+previewH+19,card.w-16,17},mat?L"Material":k>=2?L"OBJ Mesh":L"Primitive",muted);
+    if(tileH>100)label(d,{card.x+8,card.y+previewH+19,card.w-16,17},mat?L"Material":k>=2?L"Imported mesh":L"Primitive",muted);
     if (hitCount < 256)
       hits[hitCount++] = {
           card, mat ? 62 + k - 100 : 300 + k,
