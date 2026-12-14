@@ -58,7 +58,7 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
                   : L"Scene ready",
           text);
     label(d, {13, top + 56, r.w - 26, 26},
-          L"Session log   /   %TEMP%\\NOVA_ENGINE_V8_6_1.log", muted);
+          L"Session log   /   %TEMP%\\" NOVA_LOG_W, muted);
     return;
   }
   int left = r.w > 650 ? 154 : 105;

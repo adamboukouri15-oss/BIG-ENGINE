@@ -1,4 +1,5 @@
 #include "core.h"
+#include "nova_version.h"
 #include "editor_tools.h"
 #include "gameplay.h"
 #include "runtime.h"
@@ -230,7 +231,7 @@ static void trace(const char *text) {
   D n = GetTempPathW(900, path);
   if (!n || n >= 900)
     return;
-  const wchar_t *name = L"NOVA_ENGINE_V8_6_1.log";
+  const wchar_t *name = NOVA_LOG_W;
   for (D i = 0; name[i] || i == 0; i++) {
     path[n + i] = name[i];
     path[n + i + 1] = 0;
@@ -251,9 +252,9 @@ static void status() {
     return;
   wchar_t title[128] = {};
   const wchar_t *base =
-      play    ? L"NOVA ENGINE V8.6.1 (editor dev) | PLAY | UI tick "
-      : dirty ? L"NOVA ENGINE V8.6.1 (editor dev) | EDIT * | UI tick "
-              : L"NOVA ENGINE V8.6.1 (editor dev) | EDIT | UI tick ";
+      play    ? L"NOVA ENGINE V" NOVA_VERSION_W L" (editor dev) | PLAY | UI tick "
+      : dirty ? L"NOVA ENGINE V" NOVA_VERSION_W L" (editor dev) | EDIT * | UI tick "
+              : L"NOVA ENGINE V" NOVA_VERSION_W L" (editor dev) | EDIT | UI tick ";
   unsigned n = 0;
   while (base[n]) {
     title[n] = base[n];
@@ -630,12 +631,12 @@ static void cmd(U id) {
         L"Native editor (separate from V7). Use toolbar, scene hierarchy and "
         L"inspector. Drag viewport to orbit; click objects to select. UI tick "
         L"must increase once per second.\nLog: "
-        L"%TEMP%\\NOVA_ENGINE_V8_6_1.log\nA/B: add cube/diamond | Tab: select | "
+        L"%TEMP%\\" NOVA_LOG_W L"\nA/B: add cube/diamond | Tab: select | "
         L"Delete: remove\nArrows: move X/Z | PgUp/PgDn: Y | R: rotate | +/-: "
         L"scale\nD: toggle gravity | C: change color | Ctrl+S/O: "
         L"save/open\nW/S: tilt, Q/E: orbit | wheel: zoom | P: play/stop | Esc: "
         L"stop\nNative .bign scenes are not compatible with .big.json yet.",
-        L"NOVA ENGINE V8", 0x40);
+        L"NOVA ENGINE V" NOVA_VERSION_W, 0x40);
     return;
   }
   if (id == 2) {
@@ -1208,7 +1209,7 @@ extern "C" void entry() {
   stats.begin();
   uiFont = CreateFontW(-13, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, L"Segoe UI");
   SetUnhandledExceptionFilter(reportCrash);
-  trace("--- V8.6.1 startup ---\r\n");
+  trace("--- V" NOVA_VERSION " startup ---\r\n");
   Msg msg = {};
   PeekMessageW(&msg, nullptr, 0, 0, 0);
   H inst = GetModuleHandleW(nullptr);
@@ -1296,7 +1297,7 @@ extern "C" void entry() {
   AppendMenuW(menu, 0, 65, L"Game Demo - Crystal Quest");
   AppendMenuW(menu, 0, 18, L"Check for Updates");
   AppendMenuW(menu, 0, 1, L"Help\tF1");
-  wnd = CreateWindowExW(0, c.name, L"NOVA ENGINE V8.6.1 Diagnostic", 0x00CF0000,
+  wnd = CreateWindowExW(0, c.name, L"NOVA ENGINE V" NOVA_VERSION_W L" Diagnostic", 0x00CF0000,
                         0x80000000, 0x80000000, 1120, 720, nullptr, menu, inst,
                         nullptr);
   if (!wnd)

@@ -1,8 +1,16 @@
-import pathlib,subprocess,struct,json
+import pathlib,subprocess,struct,json,re
 p=pathlib.Path(__file__).parent
 out=p/'build';out.mkdir(exist_ok=True)
 (out/'depot_data.h').write_text('static constexpr char depot[] = '+json.dumps((p/'samples/Depot.obj').read_text())+';')
-script=(p/'update.ps1').read_text(encoding='utf-8')
+version=(p/'version.txt').read_text().strip()
+assert re.fullmatch(r'[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}',version), 'Invalid NOVA version'
+slug=version.replace('.','_')
+(out/'nova_version.h').write_text(
+    '#pragma once\n#define NOVA_VERSION "'+version+'"\n#define NOVA_VERSION_W L"'+version+'"\n'
+    '#define NOVA_LOG_W L"NOVA_ENGINE_V'+slug+'.log"\n',encoding='ascii')
+template=(p/'update.ps1').read_text(encoding='utf-8')
+assert template.count('@NOVA_VERSION@')==1, 'Updater version token missing or duplicated'
+script=template.replace('@NOVA_VERSION@',version)
 assert len(script.encode('utf-16-le'))//2<11850, 'Encoded updater exceeds command buffer'
 (out/'update_script.h').write_text('static const wchar_t updateScript[] = L'+json.dumps(script)+';\n',encoding='utf-8')
 libs={'kernel32':'LoadLibraryExW FreeLibrary GetProcAddress QueryPerformanceFrequency QueryPerformanceCounter GetCurrentProcess K32GetProcessMemoryInfo MoveFileExW DeleteFileW SetUnhandledExceptionFilter GetTempPathW SetFilePointerEx FlushFileBuffers GetTickCount64 GetModuleHandleW ExitProcess CreateFileW WriteFile ReadFile CloseHandle GetFileSize GetSystemDirectoryW GetCurrentProcessId CreateProcessW GetExitCodeProcess','user32':'GetCursorPos DestroyMenu TrackPopupMenu RegisterClassW CreateWindowExW DefWindowProcW ShowWindow UpdateWindow GetMessageW PeekMessageW SetCursor TranslateMessage DispatchMessageW PostQuitMessage GetDC ReleaseDC GetClientRect SetTimer KillTimer SetWindowTextW LoadCursorW LoadIconW CreateMenu CreatePopupMenu AppendMenuW MessageBoxW DestroyWindow ValidateRect GetKeyState InvalidateRect BeginPaint EndPaint FillRect DrawTextW SetCapture ReleaseCapture SetFocus','gdi32':'CreateDIBSection GdiFlush CreateFontW CreateCompatibleDC CreateCompatibleBitmap SelectObject DeleteObject DeleteDC BitBlt GetStockObject SetDCBrushColor SetDCPenColor Polygon MoveToEx LineTo SaveDC RestoreDC SetViewportOrgEx IntersectClipRect SetTextColor SetBkMode','comdlg32':'GetOpenFileNameW GetSaveFileNameW ChooseColorW'}
@@ -34,4 +42,4 @@ for leaf,data in leaves:
 align=lambda n,a:(n+a-1)//a*a
 fa=s.unpack_from('<I',b,o+36)[0];sa=s.unpack_from('<I',b,o+32)[0];assert st+40*(n+1)<=s.unpack_from('<I',b,o+60)[0]
 ptr=align(len(b),fa);rs=align(len(buf),fa);b.extend(b'\0'*(ptr-len(b)));b.extend(buf);b.extend(b'\0'*(rs-len(buf)));s.pack_into('<H',b,pe+6,n+1);s.pack_into('<I',b,o+8,s.unpack_from('<I',b,o+8)[0]+rs);s.pack_into('<I',b,o+56,align(R+len(buf),sa));s.pack_into('<II',b,o+112+2*8,R,len(buf));s.pack_into('<8s6I2HI',b,st+40*n,b'.rsrc\0\0\0',len(buf),R,rs,ptr,0,0,0,0,0x40000040)
-(out/'NOVA_ENGINE_V8_6_1_Native_Editor.exe').write_bytes(b)
+(out/('NOVA_ENGINE_V'+slug+'_Native_Editor.exe')).write_bytes(b)

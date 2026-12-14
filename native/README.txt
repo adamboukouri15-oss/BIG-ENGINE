@@ -1,7 +1,14 @@
-NOVA ENGINE V8.6.1 — Native UI Overhaul
+NOVA ENGINE V9.0.4 DEV — Native Windows x64
 
-Interactive dock layout inspired by the supplied editor reference: top commands, searchable flat scene hierarchy, resizable side/bottom panes, live native 3D viewport, Lit/Wireframe, transform/material/physics inspector tabs, Content/Assets/Console tabs, searchable built-in primitive/material cards, click or drag primitive into viewport, pause/resume, existing gizmos and updater. Scene root expands/collapses. Console is a session status panel, not a scripting terminal. Uses built-in assets only; external import, textures, animation, nested hierarchy, and photorealistic rendering are not implemented. Existing .bign format unchanged. Windows interactive testing required.
+Development candidate with D3D11 hardware/WARP rendering, CPU fallback,
+per-object PBR presets, BGM2 projects, OBJ import, texture preview (PNG/JPEG),
+responsive native editor and Crystal Quest. External texture preview is
+session-only; GLB/FBX, animation, audio, scripting and standalone export
+remain unfinished.
 
-Update Center: reference-inspired navy/orange/cyan interface, byte progress and measured transfer rate, cacheable immutable payload URL and retry button after failed downloads. Same feed and verified backup replacement. Actual throughput and Windows UI require runtime testing.
-
-8.8 gameplay development candidate (not a public release): Game Demo - Crystal Quest, real-time keyboard player controller with AABB collisions, jump, follow camera, collectibles, score and win state. Esc restores the original editor scene. No project serialization changes. Built-in demo only; standalone export and reusable components are future work. Public version and update manifest unchanged.
+Version identity is generated from version.txt for the EXE filename,
+editor title, session log and embedded Update Center. Stable V8.6.1 is
+unchanged. Development Update Center checks the stable feed only; it does
+not download, replace or launch an update. The candidate is unsigned.
+Do not bypass browser or Windows warnings. Signed promotion requires
+release review.

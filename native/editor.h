@@ -193,7 +193,7 @@ static void paintEditor(H target, int w, int h) {
   Toolbar bar=toolbarFor(w,h);
   if(bar.stacked){
     label(d,{18,0,150,35},L"NOVA ENGINE",accent);
-    label(d,{170,0,100,35},L"V9 / DEV",muted);
+    label(d,{170,0,135,35},L"V" NOVA_VERSION_W L" / DEV",muted);
     label(d,{w-280,0,266,35},play?L"Simulation / Play":L"Scene editor / .bign",muted,2);
     rectFill(d,{0,36,w,1},edge);
   }else if(w>=850)label(d,{12,0,126,40},L"NOVA ENGINE",accent);

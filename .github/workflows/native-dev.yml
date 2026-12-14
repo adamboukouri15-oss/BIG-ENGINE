@@ -11,6 +11,7 @@ jobs:
   check:
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+      version: ${{ steps.build.outputs.version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -42,13 +43,16 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           cat SHA256SUMS.txt
           echo "digest=$(cut -d' ' -f1 SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
-          echo "Source $GITHUB_SHA" > SOURCE.txt
+          version="$(cat ../native/version.txt)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "NOVA ENGINE V$version (development)" > SOURCE.txt
+          echo "Source $GITHUB_SHA" >> SOURCE.txt
           echo "Unsigned development build for testing only" >> SOURCE.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: unsigned-candidate-${{ github.sha }}
+          name: NOVA-ENGINE-V${{ steps.build.outputs.version }}-DEV-${{ github.sha }}
           path: candidate/
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: error
   antivirus:
     needs: check
@@ -60,7 +64,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: unsigned-candidate-${{ github.sha }}
+          name: NOVA-ENGINE-V${{ needs.check.outputs.version }}-DEV-${{ github.sha }}
       - shell: pwsh
         env:
           EXPECTED: ${{ needs.check.outputs.digest }}
@@ -106,7 +110,7 @@ jobs:
           ./io.exe
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: unsigned-candidate-${{ github.sha }}
+          name: NOVA-ENGINE-V${{ needs.check.outputs.version }}-DEV-${{ github.sha }}
       - shell: pwsh
         run: |
           $exe=(Get-Item *.exe).FullName
@@ -126,7 +130,8 @@ jobs:
             if (!$app.WaitForInputIdle(15000)) { throw "No editor loop" }
             Start-Sleep 3
             $app.Refresh()
-            if (!$app.Responding -or $app.MainWindowTitle -notmatch 'EDIT .*UI tick [1-9]') {
+            $version=(Get-Content -LiteralPath native/version.txt -Raw).Trim()
+            if (!$app.Responding -or $app.MainWindowTitle -notmatch 'EDIT .*UI tick [1-9]' -or !$app.MainWindowTitle.Contains("V$version")) {
               throw "No editor heartbeat"
             }
             $before = [EditorTest]::GetGuiResources($app.Handle, 0)

@@ -1,6 +1,8 @@
 # Exercise the real editor dialogs with the repository sample on a disposable runner.
 param([System.Diagnostics.Process]$App)
 $ErrorActionPreference='Stop'
+$version=(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'version.txt') -Raw).Trim()
+$logName='NOVA_ENGINE_V'+$version.Replace('.','_')+'.log'
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System;
@@ -85,7 +87,7 @@ function Invoke-SceneDialog([int]$id,[string]$path) {
       [void][EditorTest]::PostMessageW($popup,273,[IntPtr]1,$button)
     }
   }
-  Get-Content (Join-Path $env:TEMP 'NOVA_ENGINE_V8_6_1.log') | Select-Object -Last 10
+  Get-Content (Join-Path $env:TEMP $logName) | Select-Object -Last 10
   Write-Host ([WorkspaceTest]::Describe([WorkspaceTest]::GetLastActivePopup($window)))
   throw "File operation $id failed"
 }
@@ -140,7 +142,7 @@ Invoke-EditorCommand 68
 Invoke-EditorCommand 75
 Start-Sleep 2
 Save-EditorCapture 'd3d11-warp'
-$log=Join-Path $env:TEMP 'NOVA_ENGINE_V8_6_1.log'
+$log=Join-Path $env:TEMP $logName
 if (!(Select-String -LiteralPath $log -SimpleMatch 'D3D11 WARP rendered pixels' -Quiet)) {throw 'D3D11 WARP did not draw geometry'}
 Invoke-EditorCommand 78
 Start-Sleep 2
@@ -181,4 +183,4 @@ Invoke-EditorCommand 65
 Start-Sleep 1
 Save-EditorCapture 'quest'
 Invoke-EditorCommand 2
-Get-Content (Join-Path $env:TEMP 'NOVA_ENGINE_V8_6_1.log') | Select-Object -Last 22
+Get-Content (Join-Path $env:TEMP $logName) | Select-Object -Last 22
