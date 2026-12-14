@@ -53,12 +53,14 @@ function Invoke-EditorCommand([int]$id) {
   if (![EditorTest]::PostMessageW($window,273,[IntPtr]$id,[IntPtr]::Zero)) {throw "Command $id failed"}
   Start-Sleep -Milliseconds 450
 }
-function Invoke-SceneDialog([int]$id,[string]$path) {
-  Write-Host "File command $id $path"
-  Invoke-EditorCommand $id
+function Invoke-SceneDialog([int]$id,[string]$path,[IntPtr]$owner=$window) {
+  Write-Host "File command $id $path (owner $owner)"
+  if(![EditorTest]::PostMessageW($owner,273,[IntPtr]$id,[IntPtr]::Zero)){throw "File command $id failed"}
+  Start-Sleep -Milliseconds 450
+  $field=[IntPtr]::Zero
   for ($i=0;$i -lt 40;$i++){
-    $popup=[WorkspaceTest]::GetLastActivePopup($window)
-    if ($popup -ne $window -and $popup -ne [IntPtr]::Zero) {
+    $popup=[WorkspaceTest]::GetLastActivePopup($owner)
+    if ($popup -ne $owner -and $popup -ne [IntPtr]::Zero) {
       $combo=[WorkspaceTest]::GetDlgItem($popup,1148)
       if ($combo -ne [IntPtr]::Zero) {
         $child=[WorkspaceTest]::FindWindowEx($combo,[IntPtr]::Zero,"ComboBox",$null)
@@ -75,6 +77,7 @@ function Invoke-SceneDialog([int]$id,[string]$path) {
   $edit=[WorkspaceTest]::EditBox($popup)
   if ($edit -ne [IntPtr]::Zero) { $field=$edit }
   $button=[WorkspaceTest]::GetDlgItem($popup,1)
+  if($button -eq [IntPtr]::Zero){throw "No confirmation button for command $id"}
   Write-Host "Dialog $([WorkspaceTest]::Describe($popup)), edit $([WorkspaceTest]::GetDlgCtrlID($field)), button $([WorkspaceTest]::Describe($button))"
   [void][WorkspaceTest]::SendMessage($field,12,[IntPtr]::Zero,$path)
   Start-Sleep -Milliseconds 300
@@ -82,13 +85,13 @@ function Invoke-SceneDialog([int]$id,[string]$path) {
   [void][EditorTest]::PostMessageW($button,245,[IntPtr]::Zero,[IntPtr]::Zero)
   for ($wait=0;$wait -lt 35;$wait++) {
     Start-Sleep -Milliseconds 200
-    if (![WorkspaceTest]::IsWindowVisible($popup) -and [WorkspaceTest]::GetLastActivePopup($window) -eq $window) {return}
+    if (![WorkspaceTest]::IsWindowVisible($popup) -and [WorkspaceTest]::GetLastActivePopup($owner) -eq $owner) {return}
     if ($wait -eq 10 -and [WorkspaceTest]::IsWindowVisible($popup)) {
       [void][EditorTest]::PostMessageW($popup,273,[IntPtr]1,$button)
     }
   }
   Get-Content (Join-Path $env:TEMP $logName) | Select-Object -Last 10
-  Write-Host ([WorkspaceTest]::Describe([WorkspaceTest]::GetLastActivePopup($window)))
+  Write-Host ([WorkspaceTest]::Describe([WorkspaceTest]::GetLastActivePopup($owner)))
   throw "File operation $id failed"
 }
 function Save-EditorCapture([string]$name) {
@@ -135,26 +138,22 @@ Start-Sleep -Milliseconds 300
 foreach($marker in 'NOVA script editor opened','NOVA script validated','NOVA script applied'){
  if(!(Select-String -LiteralPath (Join-Path $env:TEMP $logName) -SimpleMatch $marker -Quiet)){throw "Missing script trace: $marker"}
 }
-# Reset the test document (the edit control was changed by the test).
-[void][EditorTest]::PostMessageW($scriptWin,273,[IntPtr]1806,[IntPtr]::Zero)
-Start-Sleep -Milliseconds 300
-# Save through the script window's own dialog to clear its unsaved flag.
-# Reopen, open the save dialog, and enter the disposable file path.
-Invoke-EditorCommand 173
-[void][EditorTest]::PostMessageW($scriptWin,273,[IntPtr]1803,[IntPtr]::Zero)
-Start-Sleep -Milliseconds 700
-$savePopup=[WorkspaceTest]::GetLastActivePopup($scriptWin)
-$edit=[WorkspaceTest]::EditBox($savePopup)
-if(!$edit){throw 'No script save path field'}
-$scriptPath=Join-Path $env:RUNNER_TEMP 'nova-script-test.nvs'
-[void][WorkspaceTest]::SendMessage($edit,12,[IntPtr]::Zero,$scriptPath)
-$saveButton=[WorkspaceTest]::GetDlgItem($savePopup,1)
-[void][EditorTest]::PostMessageW($saveButton,245,[IntPtr]::Zero,[IntPtr]::Zero)
-for($i=0;$i -lt 25 -and !(Test-Path -LiteralPath $scriptPath);$i++){Start-Sleep -Milliseconds 250}
+# Use the same robust file-dialog driver as GLB and scene files, but target
+# the script window itself. Unique path avoids overwrite prompts on retries.
+$scriptPath=Join-Path $env:RUNNER_TEMP ("nova-script-"+[Guid]::NewGuid().ToString("N")+".nvs")
+Invoke-SceneDialog 1803 $scriptPath $scriptWin
 if(!(Test-Path -LiteralPath $scriptPath)){throw 'Script file not saved'}
 if((Get-Content -LiteralPath $scriptPath -Raw) -notmatch 'rotate 15'){throw 'Wrong saved script contents'}
+if(!(Select-String -LiteralPath (Join-Path $env:TEMP $logName) -SimpleMatch 'NOVA script saved' -Quiet)){throw 'Missing script save trace'}
+# Replace the editor buffer with a clean new document and reopen the saved file.
+[void][EditorTest]::PostMessageW($scriptWin,273,[IntPtr]1801,[IntPtr]::Zero)
+Start-Sleep -Milliseconds 350
+Invoke-SceneDialog 1802 $scriptPath $scriptWin
+if(!(Select-String -LiteralPath (Join-Path $env:TEMP $logName) -SimpleMatch 'NOVA script opened' -Quiet)){throw 'Missing script open trace'}
+if([WorkspaceTest]::Describe($scriptBox) -notmatch 'rotate 15'){throw 'Reopened script text mismatch'}
 [void][EditorTest]::PostMessageW($scriptWin,273,[IntPtr]1806,[IntPtr]::Zero)
 Start-Sleep -Milliseconds 300
+Remove-Item -LiteralPath $scriptPath
 Invoke-EditorCommand 67
 Save-EditorCapture 'district'
 # Exercise the actual custom toolbar hit regions, not just WM_COMMAND.

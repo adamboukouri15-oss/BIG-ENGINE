@@ -30,8 +30,10 @@ static void scriptFile(bool save){
  if(!save&&!scriptConfirmDiscard())return;
  unsigned len=0;if(save&&!scriptReadText(len))return;
  static wchar_t path[1024];path[0]=0;
- OFN o={};o.size=sizeof(o);o.owner=scriptWindow;o.file=path;o.maxFile=1024;o.filter=L"NOVA Script (*.nvs)\0*.nvs\0";o.defExt=L"nvs";o.flags=0x80000|0x800|(save?2:0x1000);
- if(!(save?GetSaveFileNameW(&o):GetOpenFileNameW(&o)))return;
+ OFN o={};o.size=sizeof(o);o.owner=scriptWindow;o.file=path;o.maxFile=1024;o.filter=L"NOVA Script (*.nvs)\0*.nvs\0";o.defExt=L"nvs";o.flags=0x80000|0x800|8|(save?2:0x1000);
+ trace(save?"NOVA script save dialog opened\r\n":"NOVA script open dialog opened\r\n");
+ if(!(save?GetSaveFileNameW(&o):GetOpenFileNameW(&o))){trace("NOVA script file dialog cancelled\r\n");return;}
+ trace("NOVA script file dialog accepted\r\n");
  static WinSceneFile f;f.path=path;bool ok=false;
  if(save){
   if(f.create()){D bytes=0;bool wrote=WriteFile(f.handle,scriptBytes,len,&bytes,nullptr)&&bytes==len;
@@ -50,7 +52,7 @@ static void scriptFile(bool save){
   }
  }
  if(ok){scriptDirty=false;scriptNote(save?L"Script saved (.nvs).":L"Script opened. Validate or run manually.");trace(save?"NOVA script saved\r\n":"NOVA script opened\r\n");}
- else scriptNote(L"File operation failed. Current script preserved.");
+ else {scriptNote(L"File operation failed. Current script preserved.");trace("NOVA script file I/O rejected\r\n");}
 }
 static void scriptRun(bool apply){
  if(play||game.active){scriptNote(L"Stop Play before running editor scripts.");return;}
