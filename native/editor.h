@@ -166,7 +166,7 @@ static void paintRig(H d){
    rectFill(d,{int(v.x+q.x-3),int(v.y+q.y-3),7,7},i==0?0x60bcff:0xf2e4a8);
  }
  if(pen)SelectObject(d,pen);
- label(d,{v.x+10,v.y+66,v.w-20,20},L"DEMO RIG / 15 BONES / no mesh binding",0x62d9ff);
+ label(d,{v.x+10,v.y+66,v.w-20,20},skinVisible?L"DEMO RIG / CPU skinning / 15 bones":L"DEMO RIG / 15 BONES",0x62d9ff);
 }
 static bool startGizmo(int x, int y) {
   Gizmo g = gizmo();

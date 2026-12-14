@@ -5,7 +5,10 @@
 #include "runtime.h"
 #include "animation.h"
 #include "skeleton.h"
+#include "skinning.h"
 static Skeleton demoRig;
+static DemoSkin demoSkin;
+static bool skinVisible=false;
 static bool rigVisible=false,rigPreview=false;
 static unsigned rigFrame=0;
 static AnimClip animationClip;
@@ -571,12 +574,22 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+  if(id==157){
+    if(play||!rigVisible)return;
+    skinVisible=!skinVisible;
+    lastAction=skinVisible?L"Weighted demo mesh visible":L"Weighted demo mesh hidden";
+    InvalidateRect(wnd,nullptr,0);return;
+  }
   if(id>=152&&id<=155){
     if(id==154){if(rigPreview&&play){toggle();trace("Skeleton preview restored scene\r\n");}return;}
     if(play)return;
-    if(id==152){demoRig.humanoid();rigVisible=true;lastAction=L"Humanoid demo rig / 15 bones";trace("Skeleton demo created\r\n");}
+    if(id==152){
+      demoRig.humanoid();rigVisible=true;skinVisible=demoSkin.generate(demoRig);
+      lastAction=L"Humanoid demo rig / weighted mesh";
+      trace("Skeleton demo created\r\n");if(skinVisible)trace("Skin mesh generated\r\n");
+    }
     else if(id==153&&rigVisible){rigFrame=0;rigPreview=true;toggle();if(play)trace("Skeleton preview started\r\n");}
-    else if(id==155){rigVisible=false;demoRig.rest();}
+    else if(id==155){rigVisible=false;skinVisible=false;demoRig.rest();}
     InvalidateRect(wnd,nullptr,0);return;
   }
   if(id==150||id==151){if(!play)animationFile(id==150);return;}
@@ -1428,6 +1441,7 @@ extern "C" void entry() {
   AppendMenuW(anim,0,153,L"Preview skeleton walk");
   AppendMenuW(anim,0,154,L"Stop skeleton preview");
   AppendMenuW(anim,0,155,L"Hide demo skeleton");
+  AppendMenuW(anim,0,157,L"Toggle weighted demo mesh");
   AppendMenuW(menu,0x10,(W)anim,L"Animation");
   AppendMenuW(menu, 0, 2, L"Play / Stop\tP");
   AppendMenuW(menu, 0, 65, L"Game Demo - Crystal Quest");

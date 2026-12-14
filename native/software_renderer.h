@@ -94,6 +94,23 @@ static void submit(const Camera &c, const Object &o, Light sun, bool sel) {
     addFace(c, camera, count, rgb(col.x, col.y, col.z), sel, normal, {o.r,o.g,o.b}, o.material);
   });
 }
+static void submitSkin(const Camera& c,Light sun){
+ if(!rigVisible||!skinVisible||game.active)return;
+ static RigJoint posed[Skeleton::maxBones];
+ static Vec world[DemoSkin::maxVertices];
+ if(!demoRig.evaluate(posed,Skeleton::maxBones,{panx,1.08f,panz},0)||!demoSkin.deform(posed,demoRig.count,world,DemoSkin::maxVertices))return;
+ // Same bounded face queue used by CPU depth and D3D11 rendering.
+ Object tint={panx,1.08f,panz,1,1,1,.31f,.62f,.86f,0,0,0,0,1};
+ int before=faceCount;
+ for(unsigned i=0;i<demoSkin.faces;i++){
+  Vec p[3],camera[3];
+  for(unsigned k=0;k<3;k++){p[k]=world[demoSkin.face[i].index[k]];camera[k]=cameraPoint(c,p[k]);}
+  Vec col=faceLight(tint,p,3,sun);
+  Vec normal=unit3(cross3(sub3(p[1],p[0]),sub3(p[2],p[0])));
+  addFace(c,camera,3,rgb(col.x,col.y,col.z),false,normal,{tint.r,tint.g,tint.b},1);
+ }
+ if(rigPreview&&faceCount>before){static bool logged=false;if(!logged){trace("Skinned mesh submitted during preview\r\n");logged=true;}}
+}
 static void flushFaces(H hdc, bool wireMode) {
   // Stable back-to-front merge sort. Only move indices.
   static int indices[MeshBudget + 1024], scratch[MeshBudget + 1024];
@@ -168,6 +185,7 @@ static void draw(H target, int w, int h) {
     bool sel = !play && i == scene.selected;
     submit(c, o, sun, sel);
   }
+  submitSkin(c,sun);
   visibleFaces = faceCount;
   gpuUsed = hdc != target && gpuMode && novaGpu::backend.render(surface,gpuMode,c,sun,materialMode);
   depthUsed = !gpuUsed && hdc != target && surface.render();
