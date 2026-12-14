@@ -1,0 +1,36 @@
+cmake_minimum_required(VERSION 3.20)
+project(NovaJoltProbe LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+include(FetchContent)
+# Pentium N5000 target: no AVX/AVX2 or optional newer instructions.
+foreach(opt USE_SSE4_1 USE_SSE4_2 USE_AVX USE_AVX2 USE_AVX512 USE_LZCNT USE_TZCNT USE_F16C USE_FMADD INTERPROCEDURAL_OPTIMIZATION GENERATE_DEBUG_SYMBOLS ENABLE_ALL_WARNINGS DEBUG_RENDERER_IN_DEBUG_AND_RELEASE PROFILER_IN_DEBUG_AND_RELEASE ENABLE_OBJECT_STREAM ENABLE_INSTALL OVERRIDE_CXX_FLAGS)
+  set(${opt} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(USE_STATIC_MSVC_RUNTIME_LIBRARY OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(jolt GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git GIT_TAG 0373ec0dd762e4bc2f6acdb08371ee84fa23c6db SOURCE_SUBDIR Build)
+FetchContent_MakeAvailable(jolt)
+add_executable(nova_jolt_probe probe.cpp)
+target_link_libraries(nova_jolt_probe PRIVATE Jolt)
+enable_testing()
+add_test(NAME nova_jolt_probe COMMAND nova_jolt_probe)
+
+option(NOVA_BUILD_EDITOR "Build experimental statically linked Jolt editor" OFF)
+if(NOVA_BUILD_EDITOR)
+  if(NOT WIN32 OR NOT MSVC)
+    message(FATAL_ERROR "Jolt editor requires Windows and the MSVC ABI")
+  endif()
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  find_program(NOVA_CLANG NAMES clang++ REQUIRED)
+  get_filename_component(NOVA_NATIVE "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+  file(GLOB NOVA_HEADERS CONFIGURE_DEPENDS "${NOVA_NATIVE}/*.h")
+  set(NOVA_OBJ "${CMAKE_CURRENT_BINARY_DIR}/nova_editor.obj")
+  add_custom_command(OUTPUT "${NOVA_OBJ}"
+    COMMAND "${Python3_EXECUTABLE}" "${NOVA_NATIVE}/build.py" --headers-only
+    COMMAND "${NOVA_CLANG}" --target=x86_64-pc-windows-msvc -std=c++17 -O2 -ffreestanding -fno-builtin -fno-exceptions -fno-rtti -DNOVA_JOLT_EDITOR -I "${NOVA_NATIVE}/build" -c "${NOVA_NATIVE}/main.cpp" -o "${NOVA_OBJ}"
+    DEPENDS "${NOVA_NATIVE}/main.cpp" ${NOVA_HEADERS} "${NOVA_NATIVE}/build.py" "${NOVA_NATIVE}/version.txt" "${NOVA_NATIVE}/update.ps1" "${NOVA_NATIVE}/samples/Depot.obj"
+    VERBATIM)
+  set_source_files_properties("${NOVA_OBJ}" PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
+  add_executable(nova_jolt_editor WIN32 editor_entry.cpp editor_backend.cpp "${NOVA_OBJ}")
+  target_link_libraries(nova_jolt_editor PRIVATE Jolt kernel32 user32 gdi32 comdlg32)
+endif()

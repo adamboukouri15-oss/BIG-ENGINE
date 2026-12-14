@@ -440,8 +440,16 @@ static void paintEditor(H target, int w, int h) {
       button(d, {rx, y, rw, 26}, o.dynamic ? L"Rigid body" : L"Static body", 10,
              !play, o.dynamic);
       y += 34;
+#ifdef NOVA_JOLT_EDITOR
+      label(d,{rx,y,rw,24},(play?joltActive:preferJolt)?L"Jolt / oriented box":L"Native / rotated AABB",text);
+#else
       label(d, {rx, y, rw, 24}, L"Collider: rotated bounds (AABB)", text);
+#endif
       y += 26;
+#ifdef NOVA_JOLT_EDITOR
+      if(joltActive){label(d,{rx,y,rw,20},L"Jolt simulation active",accent);}
+      else
+#endif
       if(play&&o.dynamic){
         label(d,{rx,y,rw,20},physics.body[scene.selected].grounded?L"State: Grounded":L"State: Airborne",accent);
       }else{

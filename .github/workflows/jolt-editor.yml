@@ -1,0 +1,54 @@
+name: Jolt editor integration checks
+on:
+  push:
+    branches: ['dev/v9-jolt-editor']
+    paths: ['native/**', '.github/workflows/jolt-editor.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  editor:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Configure Jolt and native editor
+        run: cmake -S native/jolt_probe -B jolt-build -DNOVA_BUILD_EDITOR=ON -DCMAKE_BUILD_TYPE=Release
+      - name: Build actual editor
+        run: cmake --build jolt-build --config Release --parallel 2
+      - name: Run bridge regression tests
+        run: ctest --test-dir jolt-build -C Release --output-on-failure
+      - name: Check editor Jolt and native Play modes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public class NovaTest {
+            [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h,uint m,IntPtr w,IntPtr l);
+          }
+          '@
+          $log=Join-Path $env:TEMP 'NOVA_ENGINE_V9_2_5.log'
+          if(Test-Path $log){Remove-Item -LiteralPath $log}
+          $app=Start-Process (Resolve-Path jolt-build/Release/nova_jolt_editor.exe).Path -PassThru
+          function Cmd([int]$id){
+            $app.Refresh()
+            if(!$app.Responding -or ![NovaTest]::PostMessageW($app.MainWindowHandle,273,[IntPtr]$id,[IntPtr]::Zero)){throw "Command failed: $id"}
+          }
+          try {
+            if(!$app.WaitForInputIdle(15000)){throw 'No editor loop'}
+            Start-Sleep 3
+            Cmd 88;Cmd 2;Start-Sleep 3
+            Cmd 43;Start-Sleep 1;Cmd 2;Start-Sleep 1
+            Cmd 89;Cmd 2;Start-Sleep 2;Cmd 2;Start-Sleep 1
+            $app.Refresh()
+            if(!$app.Responding -or $app.MainWindowTitle -notmatch ' EDIT '){throw 'Editor did not return to Edit'}
+            foreach($marker in 'Jolt selected','Jolt session started','Jolt editor simulation step passed','Jolt session stopped','Native physics selected'){
+              if(!(Select-String -LiteralPath $log -SimpleMatch $marker -Quiet)){throw "Missing trace: $marker"}
+            }
+            if(Select-String -LiteralPath $log -SimpleMatch 'Jolt step failed' -Quiet){throw 'Jolt runtime failure'}
+            if(!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0){throw 'Editor shutdown failed'}
+          }finally{if(!$app.HasExited){$app.Kill()}}

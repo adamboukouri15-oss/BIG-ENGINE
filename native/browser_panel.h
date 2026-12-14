@@ -48,6 +48,10 @@ static void browser(H d, Region r, D bg, D panel, D text, D accent, D muted) {
         d, {12, top + 84, r.w - 24, 23},
         gpuUsed && materialMode ? L"D3D11 / viewport material override" : rendererName(),
         muted);
+#ifdef NOVA_JOLT_EDITOR
+    if(joltActive){if(top+132<end)label(d,{12,top+108,r.w-24,23},L"Physics: Jolt active",accent);}
+    else
+#endif
     if(play){
       wchar_t phys[112]=L"Physics: ",num[24];
       uintText(num,physics.dynamicCount);strAppend(phys,num);strAppend(phys,L" dynamic / ");

@@ -4,6 +4,10 @@
 #include "gameplay.h"
 #include "runtime.h"
 #include "ui_layout.h"
+#ifdef NOVA_JOLT_EDITOR
+#include "jolt_editor_api.h"
+static bool preferJolt=false,joltActive=false;
+#endif
 static GameSession game;
 static GameInput gameInput;
 static float cameraBefore[5];
@@ -170,6 +174,10 @@ DLL void glColor3f(float, float, float);
 DLL void glVertex3f(float, float, float);
 DLL void glLineWidth(float);
 DLL void glPolygonMode(U, U);
+#ifdef NOVA_JOLT_EDITOR
+extern "C" void *memset(void *,int,unsigned long long);
+extern "C" void *memcpy(void *,const void *,unsigned long long);
+#else
 extern "C" void *memset(void *p, int v, unsigned long long n) {
   auto *d = (unsigned char *)p;
   for (unsigned long long i = 0; i < n; i++)
@@ -184,6 +192,7 @@ extern "C" void *memcpy(void *d, const void *s, unsigned long long n) {
   return d;
 }
 extern "C" int _fltused = 0;
+#endif
 DLL int SaveDC(H);
 DLL B RestoreDC(H, int);
 DLL B SetViewportOrgEx(H, int, int, Point *);
@@ -363,6 +372,16 @@ static void file(bool save) {
   status();
   InvalidateRect(wnd, nullptr, 0);
 }
+#ifdef NOVA_JOLT_EDITOR
+static void stopJolt(){
+ if(joltActive){novaJoltStop();joltActive=false;trace("Jolt session stopped\r\n");}
+}
+static bool startJolt(){
+ if(!preferJolt)return false;
+ if(!novaJoltStart(&scene)){trace("Jolt initialization failed; native fallback\r\n");return false;}
+ trace("Jolt session started\r\n");return true;
+}
+#endif
 static void toggle() {
   paused = false;
   if (play && game.active) {
@@ -379,16 +398,25 @@ static void toggle() {
     saved = scene;
     resetPhysics(physics, scene);
     play = true;
+#ifdef NOVA_JOLT_EDITOR
+    joltActive=startJolt();
+#endif
     lastTick = GetTickCount64();
     simulationClock.reset();
     if (!SetTimer(wnd, 1, 33, nullptr)) {
       play = false;
+#ifdef NOVA_JOLT_EDITOR
+      stopJolt();
+#endif
       scene = saved;
       MessageBoxW(wnd, L"Could not start simulation timer.", L"NOVA ENGINE",
                   0x10);
     }
   } else {
     KillTimer(wnd, 1);
+#ifdef NOVA_JOLT_EDITOR
+    stopJolt();
+#endif
     scene = saved;
     play = false;
     simulationClock.reset();
@@ -408,6 +436,9 @@ static void launchGame() {
   toggle();
   if (!play)
     return;
+#ifdef NOVA_JOLT_EDITOR
+  stopJolt(); // Crystal Quest remains on the existing sensor-aware solver.
+#endif
   startGame(game, scene, physics);
   gameInput = {};
   yaw = 0;
@@ -528,6 +559,15 @@ static void chooseMaterial() {
 }
 static void assetCommand(U);
 static void cmd(U id) {
+#ifdef NOVA_JOLT_EDITOR
+  if(id==88||id==89){
+    if(play)return;
+    preferJolt=id==88;
+    lastAction=preferJolt?L"Jolt experimental / next Play":L"Native physics / next Play";
+    trace(preferJolt?"Jolt selected\r\n":"Native physics selected\r\n");
+    InvalidateRect(wnd,nullptr,0);return;
+  }
+#endif
   if(id==86||id==87){
     if(play)return;
     if(id==87){
@@ -594,11 +634,17 @@ static void cmd(U id) {
     else if (id == 40)
       physicsSettings.bounce = .8f;
     else {
-      if (!play || !pushBody(physics, scene, scene.selected,
-                             id == 41   ? 0
-                             : id == 42 ? 2
-                                        : 1,
-                             id == 43 ? 5.f : 4.f))
+      unsigned axis=id==41?0:id==42?2:1;
+      float speed=id==43?5.f:4.f;
+      bool pushed=false;
+      if(play&&scene.count){
+#ifdef NOVA_JOLT_EDITOR
+        if(joltActive)pushed=novaJoltKick(scene.selected,axis,speed);
+        else
+#endif
+        pushed=pushBody(physics,scene,scene.selected,axis,speed);
+      }
+      if(!pushed)
         MessageBoxW(
             wnd,
             L"Select a dynamic body, enter Play, then use the test impulse.",
@@ -770,8 +816,20 @@ static L proc(H h, U m, W w, L l) {
           gameTick(game, scene, physics, gameInput);
         panx = scene.obj[0].x;
         panz = scene.obj[0].z;
-      } else
-        simulationClock.simulate(physics, scene, physicsSettings, elapsed);
+      } else {
+#ifdef NOVA_JOLT_EDITOR
+        if(joltActive){
+          unsigned ticks=simulationClock.advance(elapsed);
+          for(unsigned i=0;i<ticks;i++){
+            if(!novaJoltStep(&scene,physicsSettings.gravity,physicsSettings.friction,physicsSettings.bounce)){
+              trace("Jolt step failed; restored edit scene\r\n");preferJolt=false;toggle();break;
+            }
+            if(i==0){static bool logged=false;if(!logged){trace("Jolt editor simulation step passed\r\n");logged=true;}}
+          }
+        } else
+#endif
+        simulationClock.simulate(physics,scene,physicsSettings,elapsed);
+      }
       InvalidateRect(h, nullptr, 0);
     }
     return 0;
@@ -1188,6 +1246,9 @@ static L proc(H h, U m, W w, L l) {
       DestroyWindow(h);
     return 0;
   case 2:
+#ifdef NOVA_JOLT_EDITOR
+    stopJolt();
+#endif
     novaGpu::backend.release();
     surface.release();
     if (uiFont)
@@ -1277,6 +1338,11 @@ extern "C" void entry() {
   AppendMenuW(graphics,0,87,L"Restore built-in checker texture");
   AppendMenuW(menu, 0x10, (W)graphics, L"Graphics");
   H phys = CreatePopupMenu();
+#ifdef NOVA_JOLT_EDITOR
+  AppendMenuW(phys,0,88,L"Use Jolt (experimental)");
+  AppendMenuW(phys,0,89,L"Use native physics");
+  AppendMenuW(phys,0x800,0,nullptr);
+#endif
   AppendMenuW(phys, 0, 32, L"Gravity: Earth (9.81)");
   AppendMenuW(phys, 0, 33, L"Gravity: Moon (1.62)");
   AppendMenuW(phys, 0, 34, L"Gravity: zero");
