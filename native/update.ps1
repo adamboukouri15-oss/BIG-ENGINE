@@ -1,6 +1,6 @@
 $ErrorActionPreference='Stop'
 $current=[version]'8.6.1'
-$root='https://raw.githubusercontent.com/adamboukouri15-oss/BIG-ENGINE/main/'
+$root='https://raw.githubusercontent.com/adamboukouri15-oss/NOVA-ENGINE/main/'
 function Validate-Manifest {param($m,[version]$v)
 if($m.product -cne 'BIG ENGINE Native' -or [string]$m.version -notmatch '^\d{1,5}\.\d{1,5}\.\d{1,5}$'){throw 'Invalid release manifest.'}
 $next=[version]$m.version

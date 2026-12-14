@@ -1,4 +1,4 @@
-name: BIG ENGINE Native build
+name: NOVA ENGINE Native build
 on:
   workflow_dispatch:
   push:
@@ -51,7 +51,7 @@ jobs:
           sha256sum *.exe > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: BIG-ENGINE-Native-Windows-x64
+          name: NOVA-ENGINE-Native-Windows-x64
           path: native-dist/
           if-no-files-found: error
       - name: Publish versioned binary and manifest atomically
