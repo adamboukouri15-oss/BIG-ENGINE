@@ -10,7 +10,6 @@ static int dockLeft = 240, dockRight = 266, dockBottom = 228, resizeDock = 0,
 static unsigned contentTab = 0, category = 0, inspectorTab = 0;
 static wchar_t sceneSearch[48] = {}, assetSearch[48] = {};
 static bool rootExpanded = true;
-static const wchar_t *lastAction = L"Editor ready";
 static Hit hits[256];
 static int hitCount = 0, scrollIndex = 0;
 static bool dragging = false;

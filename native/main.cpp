@@ -225,6 +225,7 @@ DLL B GetExitCodeProcess(H, D *);
 static H updateProcess = nullptr;
 static wchar_t updateCommand[32767];
 static History history;
+static const wchar_t *lastAction = L"Editor ready";
 static unsigned gizmoMode = 1;
 static bool snapMode = false;
 static H wnd, dc, rc;
@@ -639,7 +640,7 @@ static void cmd(U id) {
       bool pushed=false;
       if(play&&scene.count){
 #ifdef NOVA_JOLT_EDITOR
-        if(joltActive)pushed=novaJoltKick(scene.selected,axis,speed);
+        if(joltActive){pushed=novaJoltKick(scene.selected,axis,speed);if(pushed)trace("Jolt editor impulse accepted\r\n");}
         else
 #endif
         pushed=pushBody(physics,scene,scene.selected,axis,speed);

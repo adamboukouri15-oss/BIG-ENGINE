@@ -46,7 +46,7 @@ jobs:
             Cmd 89;Cmd 2;Start-Sleep 2;Cmd 2;Start-Sleep 1
             $app.Refresh()
             if(!$app.Responding -or $app.MainWindowTitle -notmatch ' EDIT '){throw 'Editor did not return to Edit'}
-            foreach($marker in 'Jolt selected','Jolt session started','Jolt editor simulation step passed','Jolt session stopped','Native physics selected'){
+            foreach($marker in 'Jolt selected','Jolt session started','Jolt editor simulation step passed','Jolt editor impulse accepted','Jolt session stopped','Native physics selected'){
               if(!(Select-String -LiteralPath $log -SimpleMatch $marker -Quiet)){throw "Missing trace: $marker"}
             }
             if(Select-String -LiteralPath $log -SimpleMatch 'Jolt step failed' -Quiet){throw 'Jolt runtime failure'}
