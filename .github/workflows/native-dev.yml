@@ -128,7 +128,7 @@ jobs:
             $center=$null
             for ($i=0; $i -lt 30 -and !$center; $i++) {
               Start-Sleep 1
-              $center=Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'BIG ENGINE | Update Center'
+              $center=Get-Process powershell -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'NOVA ENGINE | Update Center'
             }
             if (!$center -or !$center.Responding) { throw 'Update Center unavailable' }
             for ($i=0; $i -lt 25 -and !$center.HasExited; $i++) {

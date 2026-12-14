@@ -85,7 +85,7 @@ function Invoke-SceneDialog([int]$id,[string]$path) {
       [void][EditorTest]::PostMessageW($popup,273,[IntPtr]1,$button)
     }
   }
-  Get-Content (Join-Path $env:TEMP 'BIG_ENGINE_V8_6_1.log') | Select-Object -Last 10
+  Get-Content (Join-Path $env:TEMP 'NOVA_ENGINE_V8_6_1.log') | Select-Object -Last 10
   Write-Host ([WorkspaceTest]::Describe([WorkspaceTest]::GetLastActivePopup($window)))
   throw "File operation $id failed"
 }
@@ -122,4 +122,4 @@ Invoke-EditorCommand 65
 Start-Sleep 1
 Save-EditorCapture 'quest'
 Invoke-EditorCommand 2
-Get-Content (Join-Path $env:TEMP 'BIG_ENGINE_V8_6_1.log') | Select-Object -Last 22
+Get-Content (Join-Path $env:TEMP 'NOVA_ENGINE_V8_6_1.log') | Select-Object -Last 22

@@ -1,4 +1,4 @@
-# BIG ENGINE Native development
+# NOVA ENGINE Native development
 
 The Windows editor lives in `native/`. The V8.1 archive is historical. Do not extract it over the working tree. The web editors have their own format and feed.
 
@@ -21,7 +21,7 @@ g++ -std=c++17 -O2 benchmark.cpp -o build/benchmark
 ./build/benchmark
 ```
 
-The build creates an unsigned Windows x64 GUI executable in `native/build/`. The development branch retains the published 8.6.1 base version and executable name for updater compatibility. The title identifies the development build. The updater self-test exercises manifest validation only.
+The build creates an unsigned Windows x64 GUI executable in `native/build/`. The development branch retains the published 8.6.1 base version and legacy update manifest identifiers for compatibility; the development executable uses the NOVA_ENGINE prefix. The title identifies the development build. The updater self-test exercises manifest validation only.
 
 The development workflow uploads a temporary artifact and runs on Windows Server 2022. The scene tests exercise real file I/O. Run those tests only in a disposable working directory. The editor test uses the window title heartbeat and Play/Stop commands. Its GDI handle check covers one short run. Run a longer interactive test on Windows 10 and 11 before considering a release.
 

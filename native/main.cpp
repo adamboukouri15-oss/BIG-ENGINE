@@ -230,7 +230,7 @@ static void trace(const char *text) {
   D n = GetTempPathW(900, path);
   if (!n || n >= 900)
     return;
-  const wchar_t *name = L"BIG_ENGINE_V8_6_1.log";
+  const wchar_t *name = L"NOVA_ENGINE_V8_6_1.log";
   for (D i = 0; name[i] || i == 0; i++) {
     path[n + i] = name[i];
     path[n + i + 1] = 0;
@@ -251,9 +251,9 @@ static void status() {
     return;
   wchar_t title[128] = {};
   const wchar_t *base =
-      play    ? L"BIG ENGINE V8.6.1 (editor dev) | PLAY | UI tick "
-      : dirty ? L"BIG ENGINE V8.6.1 (editor dev) | EDIT * | UI tick "
-              : L"BIG ENGINE V8.6.1 (editor dev) | EDIT | UI tick ";
+      play    ? L"NOVA ENGINE V8.6.1 (editor dev) | PLAY | UI tick "
+      : dirty ? L"NOVA ENGINE V8.6.1 (editor dev) | EDIT * | UI tick "
+              : L"NOVA ENGINE V8.6.1 (editor dev) | EDIT | UI tick ";
   unsigned n = 0;
   while (base[n]) {
     title[n] = base[n];
@@ -287,7 +287,7 @@ static void cmd(U id);
 static void paintEditor(H target, int w, int h);
 static bool confirmDiscard() {
   return !dirty || MessageBoxW(wnd, L"Discard unsaved native scene changes?",
-                               L"BIG ENGINE", 0x34) == 6;
+                               L"NOVA ENGINE", 0x34) == 6;
 }
 DLL B MoveFileExW(P, P, D);
 DLL B DeleteFileW(P);
@@ -316,7 +316,7 @@ static void file(bool save) {
   OFN o = {};
   o.size = sizeof(o);
   o.owner = wnd;
-  o.filter = L"BIG Native Scene (*.bign)\0*.bign\0All files\0*.*\0";
+  o.filter = L"NOVA Native Scene (*.bign)\0*.bign\0All files\0*.*\0";
   o.file = path;
   o.maxFile = 1024;
   o.defExt = L"bign";
@@ -344,7 +344,7 @@ static void file(bool save) {
                       ? L"Scene values are outside the BIG8 limits."
                       : L"Save failed. Check disk space and file permissions. "
                         L"See the session log.",
-                  L"BIG ENGINE", 0x10);
+                  L"NOVA ENGINE", 0x10);
       return;
     }
     trace("Scene saved\r\n");
@@ -352,7 +352,7 @@ static void file(bool save) {
     if (!loadScene(project, scene, loaded, 1 + MaxMeshes)) {
       trace("Scene read or validation failed\r\n");
       MessageBoxW(wnd, L"Invalid native scene or file I/O error.",
-                  L"BIG ENGINE", 0x10);
+                  L"NOVA ENGINE", 0x10);
       return;
     }
     history.clear();
@@ -383,7 +383,7 @@ static void toggle() {
     if (!SetTimer(wnd, 1, 33, nullptr)) {
       play = false;
       scene = saved;
-      MessageBoxW(wnd, L"Could not start simulation timer.", L"BIG ENGINE",
+      MessageBoxW(wnd, L"Could not start simulation timer.", L"NOVA ENGINE",
                   0x10);
     }
   } else {
@@ -420,14 +420,14 @@ static void launchGame() {
 static void checkUpdates() {
   if (play) {
     MessageBoxW(wnd, L"Stop Play before checking for updates.",
-                L"BIG ENGINE Updates", 0x40);
+                L"NOVA ENGINE Updates", 0x40);
     return;
   }
   if (updateProcess) {
     D code = 0;
     if (GetExitCodeProcess(updateProcess, &code) && code == 259) {
       MessageBoxW(wnd, L"The update window is already open.",
-                  L"BIG ENGINE Updates", 0x40);
+                  L"NOVA ENGINE Updates", 0x40);
       return;
     }
     CloseHandle(updateProcess);
@@ -436,7 +436,7 @@ static void checkUpdates() {
   wchar_t app[1024] = {};
   D n = GetSystemDirectoryW(app, 900);
   if (!n || n >= 900) {
-    MessageBoxW(wnd, L"Cannot find Windows PowerShell.", L"BIG ENGINE Updates",
+    MessageBoxW(wnd, L"Cannot find Windows PowerShell.", L"NOVA ENGINE Updates",
                 0x10);
     return;
   }
@@ -465,7 +465,7 @@ static void checkUpdates() {
   addSource(L"; ");
   addSource(updateScript);
   if (count >= 11999) {
-    MessageBoxW(wnd, L"Update script too large.", L"BIG ENGINE Updates", 0x10);
+    MessageBoxW(wnd, L"Update script too large.", L"NOVA ENGINE Updates", 0x10);
     return;
   }
   U pos = 0;
@@ -480,7 +480,7 @@ static void checkUpdates() {
       L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   U total = count * 2;
   if (pos + ((total + 2) / 3) * 4 >= 32765) {
-    MessageBoxW(wnd, L"Update command too large.", L"BIG ENGINE Updates", 0x10);
+    MessageBoxW(wnd, L"Update command too large.", L"NOVA ENGINE Updates", 0x10);
     return;
   }
   auto byteAt = [&](U i) -> U {
@@ -499,7 +499,7 @@ static void checkUpdates() {
   ProcessInfo pi = {};
   if (!CreateProcessW(app, updateCommand, nullptr, nullptr, 0, 0x08000000,
                       nullptr, nullptr, &st, &pi)) {
-    MessageBoxW(wnd, L"Could not open Update Center.", L"BIG ENGINE Updates",
+    MessageBoxW(wnd, L"Could not open Update Center.", L"NOVA ENGINE Updates",
                 0x10);
     return;
   }
@@ -565,7 +565,7 @@ static void cmd(U id) {
         MessageBoxW(
             wnd,
             L"Select a dynamic body, enter Play, then use the test impulse.",
-            L"BIG ENGINE Physics", 0x40);
+            L"NOVA ENGINE Physics", 0x40);
     }
     InvalidateRect(wnd, nullptr, 0);
     return;
@@ -594,12 +594,12 @@ static void cmd(U id) {
         L"Native editor (separate from V7). Use toolbar, scene hierarchy and "
         L"inspector. Drag viewport to orbit; click objects to select. UI tick "
         L"must increase once per second.\nLog: "
-        L"%TEMP%\\BIG_ENGINE_V8_6_1.log\nA/B: add cube/diamond | Tab: select | "
+        L"%TEMP%\\NOVA_ENGINE_V8_6_1.log\nA/B: add cube/diamond | Tab: select | "
         L"Delete: remove\nArrows: move X/Z | PgUp/PgDn: Y | R: rotate | +/-: "
         L"scale\nD: toggle gravity | C: change color | Ctrl+S/O: "
         L"save/open\nW/S: tilt, Q/E: orbit | wheel: zoom | P: play/stop | Esc: "
         L"stop\nNative .bign scenes are not compatible with .big.json yet.",
-        L"BIG ENGINE V8", 0x40);
+        L"NOVA ENGINE V8", 0x40);
     return;
   }
   if (id == 2) {
@@ -1240,7 +1240,7 @@ extern "C" void entry() {
   AppendMenuW(menu, 0, 65, L"Game Demo - Crystal Quest");
   AppendMenuW(menu, 0, 18, L"Check for Updates");
   AppendMenuW(menu, 0, 1, L"Help\tF1");
-  wnd = CreateWindowExW(0, c.name, L"BIG ENGINE V8.6.1 Diagnostic", 0x00CF0000,
+  wnd = CreateWindowExW(0, c.name, L"NOVA ENGINE V8.6.1 Diagnostic", 0x00CF0000,
                         0x80000000, 0x80000000, 1120, 720, nullptr, menu, inst,
                         nullptr);
   if (!wnd)

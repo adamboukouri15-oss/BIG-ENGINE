@@ -196,8 +196,8 @@ static void paintEditor(H target, int w, int h) {
   for (int i = 0; i < 3; i++)
     rectFill(d, {9 + 5 * i, 15 - i * 2, 4, 12 + i * 2},
              i == 2 ? accent : rgb(.42f, .35f, .92f));
-  label(d, {29, 0, 83, 38}, L"BIG ENGINE", accent);
-  int bx = 115;
+  label(d, {29, 0, 112, 38}, L"NOVA ENGINE", accent);
+  int bx = 145;
   int bw = w < 850 ? 40 : 52;
   button(d, {bx, 6, bw, 27}, L"New", 11, !play);
   bx += bw + 3;

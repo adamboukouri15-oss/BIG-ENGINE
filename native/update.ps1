@@ -25,15 +25,15 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 try{$engine=Get-Process -Id $enginePid;[void]$engine.Handle;$target=$engine.Path;if(-not $target -or [IO.Path]::GetExtension($target) -ne '.exe'){throw 'Cannot identify engine executable.'}}
-catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,'BIG ENGINE Update Center');return}
+catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,'NOVA ENGINE Update Center');return}
 $form=[Windows.Forms.Form]::new()
-$form.Text='BIG ENGINE | Update Center';$form.ClientSize=[Drawing.Size]::new(640,434);$form.StartPosition='CenterScreen';$form.FormBorderStyle='FixedDialog';$form.MaximizeBox=$false
+$form.Text='NOVA ENGINE | Update Center';$form.ClientSize=[Drawing.Size]::new(640,434);$form.StartPosition='CenterScreen';$form.FormBorderStyle='FixedDialog';$form.MaximizeBox=$false
 function C($r,$g,$b){[Drawing.Color]::FromArgb($r,$g,$b)}
 $form.BackColor=C 18 27 39;$form.ForeColor=C 234 241 249;$form.Font=[Drawing.Font]::new('Segoe UI',10)
 function Label($t,$x,$y,$w,$h){$l=[Windows.Forms.Label]::new();$l.Text=$t;$l.SetBounds($x,$y,$w,$h);$form.Controls.Add($l);$l}
 function Button($t,$x,$y,$w){$b=[Windows.Forms.Button]::new();$b.Text=$t;$b.SetBounds($x,$y,$w,40);$b.FlatStyle='Flat';$b.BackColor=C 32 48 63;$b.ForeColor=$form.ForeColor;$b.FlatAppearance.BorderColor=C 61 100 119;$form.Controls.Add($b);$b}
-$t=Label 'BIG ENGINE' 23 18 184 38;$t.Font=[Drawing.Font]::new('Segoe UI',21,[Drawing.FontStyle]::Bold);$t.ForeColor=C 255 165 81
-$t=Label '/ UPDATE CENTER' 209 18 410 38;$t.Font=[Drawing.Font]::new('Segoe UI',21,[Drawing.FontStyle]::Bold)
+$t=Label 'NOVA ENGINE' 23 18 205 38;$t.Font=[Drawing.Font]::new('Segoe UI',21,[Drawing.FontStyle]::Bold);$t.ForeColor=C 255 165 81
+$t=Label '/ UPDATE CENTER' 230 18 386 38;$t.Font=[Drawing.Font]::new('Segoe UI',21,[Drawing.FontStyle]::Bold)
 $installed=Label ('Installed version: '+$current) 26 75 580 26
 $latest=Label 'Available version: checking...' 26 105 580 26
 $status=Label 'Connecting to GitHub...' 24 148 592 66;$status.BackColor=C 25 49 63;$status.Padding=[Windows.Forms.Padding]::new(10)
@@ -86,7 +86,7 @@ if((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $before){throw
 if((Get-Item -LiteralPath $tmp).Length -ne $m.bytes -or (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash -ne $m.sha256){throw 'Downloaded file changed. No changes made.'}
 $backup=$target+'.'+[guid]::NewGuid().ToString('N')+'.previous.exe'
 [IO.File]::Replace($tmp,$target,$backup)
-try{Start-Process -FilePath $target;return 'Installed successfully. BIG ENGINE restarted.'}catch{return 'Installed successfully. Open BIG ENGINE manually. Backup saved.'}
+try{Start-Process -FilePath $target;return 'Installed successfully. NOVA ENGINE restarted.'}catch{return 'Installed successfully. Open NOVA ENGINE manually. Backup saved.'}
 }
 function Clean-Temp{if($script:tmp -and (Test-Path -LiteralPath $script:tmp)){Remove-Item -LiteralPath $script:tmp -Force -ErrorAction SilentlyContinue};$script:tmp=$null}
 function Idle-Controls{
@@ -130,13 +130,13 @@ finally{$script:j.Dispose();$script:j=$null;$script:as=$null;Idle-Controls;if($s
 $check.Add_Click({Check-Release})
 $action.Add_Click({
 if($script:ph -eq 'available'){
-$answer=[Windows.Forms.MessageBox]::Show($form,'Download the unsigned release from your BIG ENGINE repository and verify it?','Confirm download','YesNo','Question')
+$answer=[Windows.Forms.MessageBox]::Show($form,'Download the unsigned release from your NOVA ENGINE repository and verify it?','Confirm download','YesNo','Question')
 if($answer -ne [Windows.Forms.DialogResult]::Yes){return}
 $script:tmp=$target+'.'+[guid]::NewGuid().ToString('N')+'.download'
 $pr.bytes=0;$pr.total=0;$pr.speed=0;$pr.stage='Connecting...'
 Start-Work 'downloading' 'Downloading and checking SHA-256...' $downloadWork @($root,$script:m,$target,$script:tmp,$pr)
 }elseif($script:ph -eq 'verified'){
-$answer=[Windows.Forms.MessageBox]::Show($form,'Save your project, then close the BIG ENGINE editor normally. Keep this window open. Install the verified update and restart?','Confirm installation','YesNo','Question')
+$answer=[Windows.Forms.MessageBox]::Show($form,'Save your project, then close the NOVA ENGINE editor normally. Keep this window open. Install the verified update and restart?','Confirm installation','YesNo','Question')
 if($answer -ne [Windows.Forms.DialogResult]::Yes){return}
 Start-Work 'installing' 'Save your project and close the editor. The updater will wait up to 3 minutes.' $installWork @($engine,$target,$script:tmp,$script:old,$script:m)
 }

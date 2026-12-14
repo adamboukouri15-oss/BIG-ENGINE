@@ -51,7 +51,7 @@ static bool importDialog() {
                 L"Import failed. Use a valid geometry OBJ up to 1 MiB, 1024 "
                 L"vertices and 2048 triangles. Maximum 8 meshes, 8192 mesh "
                 L"triangles and 128 objects per scene.",
-                L"BIG ENGINE | Import", 0x10);
+                L"NOVA ENGINE | Import", 0x10);
     trace("OBJ import rejected\r\n");
     return false;
   }

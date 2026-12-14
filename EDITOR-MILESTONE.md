@@ -1,4 +1,4 @@
-# BIG ENGINE | Native editor and assets
+# NOVA ENGINE | Native editor and assets
 
 Windows x64 development branch `dev/editor-assets`, based on Crystal Quest commit `031052b`. The official channel and updater still use the existing version. Production release is on hold.
 

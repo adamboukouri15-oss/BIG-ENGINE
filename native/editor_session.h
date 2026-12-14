@@ -98,7 +98,7 @@ static void assetCommand(U id) {
         MessageBoxW(wnd,
                     L"Mesh library full. Save and reopen the scene to release "
                     L"unused assets.",
-                    L"BIG ENGINE", 0x30);
+                    L"NOVA ENGINE", 0x30);
         return;
       }
       if (!importDialog())
@@ -112,7 +112,7 @@ static void assetCommand(U id) {
       if (assets.count == MaxMeshes) {
         MessageBoxW(wnd,
                     L"Save and reopen the scene to release unused mesh slots.",
-                    L"BIG ENGINE", 0x30);
+                    L"NOVA ENGINE", 0x30);
         return;
       }
       history.record(scene);
