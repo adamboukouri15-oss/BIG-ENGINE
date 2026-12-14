@@ -82,7 +82,12 @@ inline bool zipPath(P p){
  return p[n-4]=='.'&&(a=='z'||a=='Z')&&(b=='i'||b=='I')&&(c=='p'||c=='P');
 }
 inline bool internetZone(P path,bool write){
- static wchar_t ads[1100];if(!pathSuffix(path,ads,1100,":Zone.Identifier"))return false;
+ static wchar_t ads[1100];
+ // Keep the exact UTF-16 ADS suffix inspectable in both optimized PE builds.
+ static const wchar_t zoneSuffix[]=L":Zone.Identifier";
+ const volatile wchar_t* suffix=zoneSuffix;
+ unsigned pos=0;while(*path){if(pos+1>=1100)return false;ads[pos++]=*path++;}
+ for(unsigned i=0;;i++){if(pos>=1100)return false;wchar_t c=suffix[i];ads[pos++]=c;if(!c)break;}
  const char marker[]="[ZoneTransfer]\r\nZoneId=3\r\n";
  if(write){
   H f=CreateFileW(ads,0x40000000,0,nullptr,2,0x80,nullptr);if(f==(H)(L)-1)return false;

@@ -49,6 +49,6 @@ require(('NOVA_ENGINE_V'+version.replace('.','_')+'.log').encode('utf-16-le') in
 require(('NOVA ENGINE V'+version).encode('utf-16-le') in data, 'Editor version mismatch')
 require('createprocessw' not in headers.lower() and b'WinHttpOpen' in data and b'BCryptHashData' in data, 'Native updater missing or child process imported')
 require('raw.githubusercontent.com'.encode('utf-16-le') in data and '/adamboukouri15-oss/NOVA-ENGINE/update-feed/dev-latest.txt'.encode('utf-16-le') in data, 'Native feed changed')
-require(b':Zone.Identifier' in data, 'Internet zone handling missing')
+require(':Zone.Identifier'.encode('utf-16-le') in data, 'Internet zone handling missing')
 require('WindowsPowerShell'.encode('utf-16-le') not in data and '-EncodedCommand'.encode('utf-16-le') not in data, 'Legacy updater embedded')
 print(hashlib.sha256(data).hexdigest(), path.name, sep='  ')

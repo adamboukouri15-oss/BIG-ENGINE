@@ -22,7 +22,7 @@ req(end==len(b) and b'.text' in sections and b'.reloc' in sections,'Unexpected o
 version=(root/'native/version.txt').read_text().strip()
 req(re.fullmatch(r'[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}',version),'Bad version')
 req(p.name=='NOVA_ENGINE_V'+version.replace('.','_')+'_Jolt_Editor.exe','Bad filename')
-req(b'WinHttpOpen' in b and b'BCryptHashData' in b and b':Zone.Identifier' in b,'Native updater missing')
+req(b'WinHttpOpen' in b and b'BCryptHashData' in b and ':Zone.Identifier'.encode('utf-16-le') in b,'Native updater missing')
 req('/adamboukouri15-oss/NOVA-ENGINE/update-feed/dev-latest.txt'.encode('utf-16-le') in b,'Native feed changed')
 req('-EncodedCommand'.encode('utf-16-le') not in b,'Legacy updater embedded')
 req(('NOVA ENGINE V'+version).encode('utf-16-le') in b,'Missing version')
